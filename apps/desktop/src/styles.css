@@ -89,3 +89,11 @@ label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); }
   align-items: center; justify-content: center; z-index: 10; }
 .modal { background: var(--panel); color: var(--text); border-radius: 12px; padding: 20px; max-width: 460px;
   border: 1px solid var(--border); }
+.spacer { flex: 1; }
+.list { list-style: none; padding: 0; margin: 0; }
+.list li { padding: 8px 0; border-bottom: 1px solid var(--border, rgba(127,127,127,.2)); gap: 8px; }
+.list li:last-child { border-bottom: none; }
+.access-code { margin-top: 12px; }
+table.history { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.history th, table.history td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border, rgba(127,127,127,.2)); }
+.modal-back { z-index: 50; }

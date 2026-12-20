@@ -10,7 +10,7 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import { UpdateState } from "./updater";
 import { HostOverlay, HostProvider } from "./hostState";
 import { Viewer } from "./components/Viewer";
-import { ViewerSink } from "./components/ConnectCard";
+import { ConnectionMeta, StartViewer, ViewerSink } from "./components/ConnectCard";
 
 export type Page = "home" | "devices" | "support" | "sessions" | "settings" | "about";
 
@@ -35,7 +35,10 @@ export default function App() {
   const [device, setDevice] = useState<DeviceInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [update, setUpdate] = useState<UpdateState>({ kind: "idle" });
-  const [viewer, setViewer] = useState<((s: ViewerSink) => void) | null>(null);
+  const [viewer, setViewer] = useState<{
+    attach: (s: ViewerSink) => void;
+    meta: ConnectionMeta;
+  } | null>(null);
   const [ended, setEnded] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,9 +56,9 @@ export default function App() {
   if (error) return <div className="fatal">Could not start: {error}</div>;
   if (!device) return <div className="fatal">Loading…</div>;
 
-  const startViewer = (attach: (s: ViewerSink) => void) => {
+  const startViewer: StartViewer = (attach, meta) => {
     setEnded(null);
-    setViewer(() => attach);
+    setViewer({ attach, meta });
   };
   const props = { device, setDevice, go: setPage, update, setUpdate, startViewer, ended };
 
@@ -63,7 +66,10 @@ export default function App() {
     return (
       <HostProvider>
         <Viewer
-          register={viewer}
+          register={viewer.attach}
+          meta={viewer.meta}
+          device={device}
+          setDevice={setDevice}
           onEnd={(reason) => {
             setViewer(null);
             setEnded(reason);
@@ -113,7 +119,7 @@ export interface PageProps {
   go: (p: Page) => void;
   update: UpdateState;
   setUpdate: (s: UpdateState) => void;
-  startViewer: (attach: (s: ViewerSink) => void) => void;
+  startViewer: StartViewer;
   /** Why the last viewer session ended, if one just did. */
   ended: string | null;
 }

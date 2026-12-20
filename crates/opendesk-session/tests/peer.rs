@@ -93,3 +93,29 @@ fn verification_code_changes_when_a_key_is_swapped() {
     assert_eq!(verification_code(a, b), verification_code(b, a));
     assert_ne!(verification_code(a, b), verification_code(a, mitm));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stored_identity_gives_a_stable_fingerprint() {
+    use opendesk_session::peer::generate_identity;
+    let pem = generate_identity().unwrap();
+    let viewer_ice = IceConfig {
+        identity_pem: Some(pem),
+        ..Default::default()
+    };
+    let mut seen = Vec::new();
+    for _ in 0..2 {
+        let (po, offer) = PendingOffer::new(&viewer_ice).await.unwrap();
+        let (pa, answer) = Peer::answer(&IceConfig::default(), offer).await.unwrap();
+        let (v, h) = tokio::join!(po.accept(answer), pa.connected());
+        let (v, h) = (v.unwrap(), h.unwrap());
+        seen.push(h.remote_fingerprint().to_string());
+        assert!(
+            h.remote_fingerprint().starts_with("sha-256 "),
+            "{}",
+            h.remote_fingerprint()
+        );
+        v.close().await;
+        h.close().await;
+    }
+    assert_eq!(seen[0], seen[1], "same device, same fingerprint");
+}

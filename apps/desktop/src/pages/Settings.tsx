@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { api, Theme } from "../api";
 import { PageProps } from "../App";
 import { runCheck } from "../components/UpdateBanner";
@@ -82,6 +83,7 @@ export function SettingsPage({ device, setDevice, update, setUpdate }: PageProps
           </button>
         </div>
       </section>
+      <StartupCard />
       <section className="card">
         <h2>Updates</h2>
         <p className="muted">
@@ -115,5 +117,42 @@ export function SettingsPage({ device, setDevice, update, setUpdate }: PageProps
         </div>
       </section>
     </>
+  );
+}
+
+/** Opt-in: start OpenDesk (minimized) when you sign in, so unattended access works after a restart. */
+function StartupCard() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    isEnabled().then(setOn).catch((e) => setErr(String(e)));
+  }, []);
+  return (
+    <section className="card">
+      <h2>Startup</h2>
+      <label className="row">
+        <input
+          type="checkbox"
+          disabled={on === null}
+          checked={!!on}
+          onChange={async (e) => {
+            const want = e.target.checked;
+            try {
+              await (want ? enable() : disable());
+              setOn(await isEnabled());
+              setErr(null);
+            } catch (x) {
+              setErr(String(x));
+            }
+          }}
+        />
+        Start OpenDesk when I sign in to this computer
+      </label>
+      <p className="muted small">
+        Off by default. Useful with unattended access: your computer is reachable again after a
+        restart once you sign in. It starts minimized and stays visible on the taskbar.
+      </p>
+      {err && <p className="err-text small">{err}</p>}
+    </section>
   );
 }

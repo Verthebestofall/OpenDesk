@@ -2,7 +2,7 @@
 //!
 //! The unattended-access PIN is stored only as an Argon2id hash.
 
-use opendesk_core::device::DeviceId;
+use opendesk_core::{device::DeviceId, unattended::TrustedDevice};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -39,6 +39,26 @@ pub struct Settings {
     /// Copy and paste between the two computers during a session.
     #[serde(default = "default_true")]
     pub sync_clipboard: bool,
+    /// Devices allowed to use unattended access to this computer (with the PIN).
+    #[serde(default)]
+    pub trusted_devices: Vec<TrustedDevice>,
+    /// Other computers this one can connect to unattended.
+    #[serde(default)]
+    pub saved_computers: Vec<SavedComputer>,
+}
+
+/// A computer saved on the viewer side for unattended access. The fingerprint pins its
+/// identity: the PIN is only sent to a computer that proves it holds the same key.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedComputer {
+    pub name: String,
+    pub fingerprint: String,
+    pub access_code: String,
+    /// Network address for the built-in server; empty when a configured server is used.
+    #[serde(default)]
+    pub address: String,
+    pub added_ms: u64,
 }
 
 fn default_signaling() -> String {
@@ -63,6 +83,8 @@ impl Settings {
             auto_update: true,
             ice_servers: String::new(),
             sync_clipboard: true,
+            trusted_devices: Vec::new(),
+            saved_computers: Vec::new(),
         }
     }
 }
@@ -140,6 +162,7 @@ mod tests {
         let s: Settings = serde_json::from_str(old).unwrap();
         assert!(s.auto_update);
         assert_eq!(s.ice_servers, "");
+        assert!(s.trusted_devices.is_empty() && s.saved_computers.is_empty());
     }
 
     #[test]

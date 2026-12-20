@@ -8,13 +8,59 @@ export interface ViewerSink {
   event: (e: ViewerEvent) => void;
 }
 
+/** What the viewer needs to know about how it connected (to offer "Save this computer"). */
+export interface ConnectionMeta {
+  address: string;
+  unattended: boolean;
+}
+
+export type StartViewer = (attach: (sink: ViewerSink) => void, meta: ConnectionMeta) => void;
+
+/**
+ * Connects to another computer and hands the stream to the viewer. Anything that
+ * arrives before the viewer mounts is buffered. Throws with a readable message.
+ */
+export async function openViewer(
+  code: string,
+  address: string,
+  startViewer: StartViewer,
+  onWaiting: () => void,
+  unattended?: { pin: string; fingerprint: string },
+) {
+  if (!StreamDecoder.supported()) {
+    throw new Error(
+      "This system's WebView can't decode video (WebCodecs missing). Update Windows/WebView2.",
+    );
+  }
+  let sink: ViewerSink | null = null;
+  const early: ArrayBuffer[] = [];
+  const earlyEv: ViewerEvent[] = [];
+  const frames = new Channel<ArrayBuffer>();
+  frames.onmessage = (b) => (sink ? sink.frame(b) : early.push(b));
+  const events = new Channel<ViewerEvent>();
+  events.onmessage = (e) => {
+    if (e.kind === "waiting") onWaiting();
+    else if (sink) sink.event(e);
+    else earlyEv.push(e);
+  };
+  await api.viewerConnect(code, address, events, frames, unattended);
+  startViewer(
+    (s) => {
+      sink = s;
+      earlyEv.forEach((e) => s.event(e));
+      early.forEach((b) => s.frame(b));
+    },
+    { address, unattended: !!unattended },
+  );
+}
+
 /** Enter someone's code (and address, on a local network) to see their screen. */
 export function ConnectCard({
   device,
   onConnected,
 }: {
   device: DeviceInfo;
-  onConnected: (attach: (sink: ViewerSink) => void) => void;
+  onConnected: StartViewer;
 }) {
   const [code, setCode] = useState("");
   const [address, setAddress] = useState(localStorage.getItem("lastAddress") ?? "");
@@ -24,36 +70,17 @@ export function ConnectCard({
   const digits = code.replace(/\D/g, "");
 
   async function connect() {
-    if (!StreamDecoder.supported()) {
-      setStatus("This system's WebView can't decode video (WebCodecs missing). Update Windows/WebView2.");
-      return;
-    }
     setBusy(true);
     setStatus("Connecting…");
     localStorage.setItem("lastAddress", address);
-    // Buffer anything that arrives before the viewer mounts.
-    let sink: ViewerSink | null = null;
-    const early: ArrayBuffer[] = [];
-    const earlyEv: ViewerEvent[] = [];
-    const frames = new Channel<ArrayBuffer>();
-    frames.onmessage = (b) => (sink ? sink.frame(b) : early.push(b));
-    const events = new Channel<ViewerEvent>();
-    events.onmessage = (e) => {
-      if (e.kind === "waiting") setStatus("Waiting for them to click Allow…");
-      else if (sink) sink.event(e);
-      else earlyEv.push(e);
-    };
     try {
-      await api.viewerConnect(digits, address, device, events, frames);
+      await openViewer(digits, builtin ? address : "", onConnected, () =>
+        setStatus("Waiting for them to click Allow…"),
+      );
       setStatus(null);
       setCode("");
-      onConnected((s) => {
-        sink = s;
-        earlyEv.forEach((e) => s.event(e));
-        early.forEach((b) => s.frame(b));
-      });
     } catch (e) {
-      setStatus(String(e));
+      setStatus(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }

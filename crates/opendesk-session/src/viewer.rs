@@ -16,6 +16,7 @@ pub enum ViewerEvent {
         monitors: Vec<Monitor>,
         active_monitor: u32,
         view_only: bool,
+        access_code: Option<String>,
     },
     /// A complete H.264 access unit, ready for the decoder.
     Frame {
@@ -132,8 +133,8 @@ async fn run(mut peer: Peer, viewer_name: String, events: mpsc::UnboundedSender<
                     }
                 }
                 Some(PeerEvent::Control(c)) => match c {
-                    Control::HostInfo { host_name, monitors, active_monitor, view_only } => {
-                        let _ = events.send(ViewerEvent::HostInfo { host_name, monitors, active_monitor, view_only });
+                    Control::HostInfo { host_name, monitors, active_monitor, view_only, access_code } => {
+                        let _ = events.send(ViewerEvent::HostInfo { host_name, monitors, active_monitor, view_only, access_code });
                     }
                     Control::Stats { fps, bitrate_kbps, encode_ms, capture_ms, width, height } => {
                         let _ = events.send(ViewerEvent::Stats {

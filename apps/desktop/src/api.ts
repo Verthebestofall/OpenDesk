@@ -15,6 +15,38 @@ export interface DeviceInfo {
   theme: Theme;
   autoUpdate: boolean;
   version: string;
+  /** The code other devices use for unattended access; null while it's off. */
+  accessCode: string | null;
+  trustedDevices: TrustedDevice[];
+  savedComputers: SavedComputer[];
+}
+
+export interface TrustedDevice {
+  name: string;
+  fingerprint: string;
+  addedMs: number;
+}
+
+export interface SavedComputer {
+  name: string;
+  fingerprint: string;
+  accessCode: string;
+  address: string;
+  addedMs: number;
+}
+
+export interface HistoryEntry {
+  startedMs: number;
+  durationSecs: number;
+  direction: "incoming" | "outgoing";
+  kind: "support" | "unattended";
+  peerName: string;
+  ended: string;
+}
+
+export interface UnattendedStatus {
+  listening: boolean;
+  error: string | null;
 }
 
 export interface SupportCode {
@@ -33,14 +65,28 @@ export interface MonitorInfo {
 export type HostEvent =
   | { kind: "waiting"; lanIp: string | null; builtin: boolean }
   | { kind: "request" }
-  | { kind: "connected"; viewerName: string; viewOnly: boolean; verification: string }
+  | {
+      kind: "connected";
+      viewerName: string;
+      viewOnly: boolean;
+      verification: string;
+      unattended: boolean;
+      trusted: boolean;
+    }
   | { kind: "stats"; fps: number; bitrateKbps: number; encodeMs: number; captureMs: number; rttMs: number | null }
   | { kind: "ended"; reason: string };
 
 export type ViewerEvent =
   | { kind: "waiting" }
-  | { kind: "connected"; verification: string }
-  | { kind: "hostInfo"; hostName: string; monitors: MonitorInfo[]; activeMonitor: number; viewOnly: boolean }
+  | { kind: "connected"; verification: string; hostFingerprint: string }
+  | {
+      kind: "hostInfo";
+      hostName: string;
+      monitors: MonitorInfo[];
+      activeMonitor: number;
+      viewOnly: boolean;
+      accessCode: string | null;
+    }
   | {
       kind: "stats";
       fps: number;
@@ -78,32 +124,24 @@ export const api = {
   setSyncClipboard: (enabled: boolean) => invoke<DeviceInfo>("set_sync_clipboard", { enabled }),
   setIceServers: (servers: string) => invoke<DeviceInfo>("set_ice_servers", { servers }),
   listMonitors: () => invoke<MonitorInfo[]>("list_monitors"),
-  hostStart: (code: string, d: DeviceInfo) =>
-    invoke<void>("host_start", {
-      code: code.replace(/\s/g, ""),
-      signalingUrl: d.signalingUrl,
-      stun: d.iceServers,
-      hostName: d.name,
-      syncClipboard: d.syncClipboard,
-    }),
+  hostStart: (code: string) => invoke<void>("host_start", { code: code.replace(/\s/g, "") }),
   hostDecide: (approved: boolean, allowControl: boolean) =>
     invoke<void>("host_decide", { approved, allowControl }),
   hostSetViewOnly: (viewOnly: boolean) => invoke<void>("host_set_view_only", { viewOnly }),
   hostStop: () => invoke<void>("host_stop"),
+  /** With `unattended`, connects to a saved computer using its PIN. */
   viewerConnect: (
     code: string,
     address: string,
-    d: DeviceInfo,
     events: Channel<ViewerEvent>,
     frames: Channel<ArrayBuffer>,
+    unattended?: { pin: string; fingerprint: string },
   ) =>
     invoke<void>("viewer_connect", {
-      code: code.replace(/\s/g, ""),
+      code: code.replace(/\D/g, ""),
       address,
-      signalingUrl: d.signalingUrl,
-      stun: d.iceServers,
-      viewerName: d.name,
-      syncClipboard: d.syncClipboard,
+      pin: unattended?.pin ?? null,
+      expectFingerprint: unattended?.fingerprint ?? null,
       events,
       frames,
     }),
@@ -113,4 +151,14 @@ export const api = {
     invoke<void>("viewer_quality", { bitrateKbps, maxFps }),
   viewerRequestKeyframe: () => invoke<void>("viewer_request_keyframe"),
   viewerDisconnect: () => invoke<void>("viewer_disconnect"),
+  hostTrustViewer: () => invoke<DeviceInfo>("host_trust_viewer"),
+  removeTrustedDevice: (fingerprint: string) =>
+    invoke<DeviceInfo>("remove_trusted_device", { fingerprint }),
+  saveComputer: (name: string, fingerprint: string, accessCode: string, address: string) =>
+    invoke<DeviceInfo>("save_computer", { name, fingerprint, accessCode, address }),
+  removeSavedComputer: (fingerprint: string) =>
+    invoke<DeviceInfo>("remove_saved_computer", { fingerprint }),
+  listHistory: () => invoke<HistoryEntry[]>("list_history"),
+  clearHistory: () => invoke<void>("clear_history"),
+  unattendedStatus: () => invoke<UnattendedStatus>("unattended_status"),
 };

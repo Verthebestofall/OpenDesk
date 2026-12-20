@@ -132,6 +132,7 @@ async fn streams_video_and_applies_input_end_to_end() {
                 max_fps: 60.0,
             },
             monitors: mons.clone(),
+            access_code: Some("123456789012".into()),
         },
         Box::new(recorder.clone()),
         capturers,
@@ -154,9 +155,11 @@ async fn streams_video_and_applies_input_end_to_end() {
             ViewerEvent::HostInfo {
                 host_name,
                 monitors,
+                access_code,
                 ..
             } => {
                 assert_eq!(host_name, "Host PC");
+                assert_eq!(access_code.as_deref(), Some("123456789012"));
                 assert_eq!(monitors.len(), mons.len());
                 got_info = true;
             }

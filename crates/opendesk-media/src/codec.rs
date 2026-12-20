@@ -248,9 +248,15 @@ mod tests {
 
     #[test]
     fn bitrate_changes_in_place_and_takes_effect() {
-        let mut enc = H264Encoder::new(EncoderSettings { bitrate_bps: 20_000_000, max_fps: 30.0 }).unwrap();
+        let mut enc = H264Encoder::new(EncoderSettings {
+            bitrate_bps: 20_000_000,
+            max_fps: 30.0,
+        })
+        .unwrap();
         let size = |enc: &mut H264Encoder, from: u32| -> usize {
-            (from..from + 30).map(|i| enc.encode(pattern(640, 360, i * 7)).unwrap().data.len()).sum()
+            (from..from + 30)
+                .map(|i| enc.encode(pattern(640, 360, i * 7)).unwrap().data.len())
+                .sum()
         };
         let high = size(&mut enc, 0);
         enc.set_bitrate(500_000).unwrap();

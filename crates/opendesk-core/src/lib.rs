@@ -11,4 +11,5 @@ pub mod protocol;
 pub mod ratelimit;
 pub mod session;
 pub mod support_code;
+pub mod unattended;
 pub mod video;

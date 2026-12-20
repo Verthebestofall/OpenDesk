@@ -49,6 +49,8 @@ pub struct HostOptions {
     pub view_only: bool,
     pub encoder: EncoderSettings,
     pub monitors: Vec<MonitorInfo>,
+    /// Sent to the viewer in `HostInfo` (unattended access on).
+    pub access_code: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -286,7 +288,10 @@ fn encode_loop(
         let kbps = shared.bitrate_kbps.load(Ordering::SeqCst);
         let encoder = match &mut enc {
             Some(e) if e.settings().max_fps == fps as f32 => e,
-            slot => match H264Encoder::new(EncoderSettings { bitrate_bps: kbps * 1000, max_fps: fps as f32 }) {
+            slot => match H264Encoder::new(EncoderSettings {
+                bitrate_bps: kbps * 1000,
+                max_fps: fps as f32,
+            }) {
                 Ok(e) => slot.insert(e),
                 Err(e) => {
                     *shared.capture_error.lock().unwrap() = Some(e.to_string());
@@ -369,6 +374,7 @@ async fn control_loop(
             .collect(),
         active_monitor: active,
         view_only,
+        access_code: opts.access_code.clone(),
     };
     let mut tick = tokio::time::interval(Duration::from_secs(1));
     let mut rtt_ms: Option<f32> = None;
@@ -414,7 +420,10 @@ async fn control_loop(
                     Control::Pong { t } => rtt_ms = Some((now_us().saturating_sub(t)) as f32 / 1000.0),
                     Control::Clipboard { text } => { let _ = events.send(HostEvent::Clipboard { text }); }
                     Control::Bye { reason } => break format!("The viewer ended the session: {reason}"),
-                    Control::HostInfo { .. } | Control::Stats { .. } => {}
+                    Control::HostInfo { .. }
+                    | Control::Stats { .. }
+                    | Control::Auth { .. }
+                    | Control::AuthResult { .. } => {}
                 },
             },
             _ = tick.tick() => {

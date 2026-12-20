@@ -11,7 +11,17 @@ pub const MAX_CLIPBOARD_BYTES: usize = 128 * 1024;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Control {
-    /// Viewer → host, first message.
+    /// Viewer → host, first message of an unattended connection: the host's PIN. Sent
+    /// inside the encrypted WebRTC channel, never through the signaling server.
+    Auth {
+        pin: String,
+    },
+    /// Host → viewer: the answer to `Auth`. On failure the host closes the connection.
+    AuthResult {
+        ok: bool,
+        message: String,
+    },
+    /// Viewer → host, first message (after `Auth` when unattended).
     Hello {
         version: u32,
         viewer_name: String,
@@ -23,6 +33,10 @@ pub enum Control {
         active_monitor: u32,
         /// Host decided the viewer may only watch.
         view_only: bool,
+        /// The host's unattended access code, when it has unattended access on, so the
+        /// viewer can save this computer for later.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        access_code: Option<String>,
     },
     RequestKeyframe,
     Input {

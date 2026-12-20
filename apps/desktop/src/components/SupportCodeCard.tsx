@@ -3,7 +3,7 @@ import { api, DeviceInfo, SupportCode } from "../api";
 import { useHost } from "../hostState";
 
 /** Generates a one-time code and registers it so someone can connect with it. */
-export function SupportCodeCard({ device }: { device: DeviceInfo }) {
+export function SupportCodeCard(_props: { device: DeviceInfo }) {
   const [code, setCode] = useState<SupportCode | null>(null);
   const [now, setNow] = useState(Date.now());
   const [copied, setCopied] = useState(false);
@@ -30,7 +30,7 @@ export function SupportCodeCard({ device }: { device: DeviceInfo }) {
     await api.hostStop().catch(() => {});
     const c = await api.generateSupportCode();
     try {
-      await api.hostStart(c.code, device);
+      await api.hostStart(c.code);
       setCode(c);
       setNow(Date.now());
     } catch (e) {

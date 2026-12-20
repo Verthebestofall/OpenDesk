@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { api, InputEvent, MonitorInfo, MouseButton, ViewerEvent } from "../api";
+import { api, DeviceInfo, InputEvent, MonitorInfo, MouseButton, ViewerEvent } from "../api";
+import { ConnectionMeta } from "./ConnectCard";
 import { StreamDecoder } from "../video";
 
 type Stats = Extract<ViewerEvent, { kind: "stats" }>;
@@ -19,17 +20,26 @@ export interface ViewerSession {
   monitors: MonitorInfo[];
   activeMonitor: number;
   viewOnly: boolean;
+  accessCode: string | null;
 }
 
 /** Full-window remote screen with input capture. */
 export function Viewer({
   register,
   onEnd,
+  meta,
+  device,
+  setDevice,
 }: {
   /** Gives the parent the function that feeds frames and events in. */
   register: (sink: { frame: (b: ArrayBuffer) => void; event: (e: ViewerEvent) => void }) => void;
   onEnd: (reason: string) => void;
+  meta: ConnectionMeta;
+  device: DeviceInfo;
+  setDevice: (d: DeviceInfo) => void;
 }) {
+  const [hostFingerprint, setHostFingerprint] = useState<string | null>(null);
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const decoder = useRef<StreamDecoder | null>(null);
   const [info, setInfo] = useState<ViewerSession | null>(null);
@@ -51,7 +61,10 @@ export function Viewer({
       event: (e) => {
         if (e.kind === "hostInfo") setInfo(e);
         else if (e.kind === "stats") setStats(e);
-        else if (e.kind === "connected") setVerification(e.verification);
+        else if (e.kind === "connected") {
+          setVerification(e.verification);
+          setHostFingerprint(e.hostFingerprint);
+        }
         else if (e.kind === "ended") onEnd(e.reason);
       },
     });
@@ -164,6 +177,18 @@ export function Viewer({
     api.viewerQuality(QUALITY[q].kbps, QUALITY[q].fps).catch(() => {});
   }
 
+  const saved = device.savedComputers.some((c) => c.fingerprint === hostFingerprint);
+  const canSave = !!(info?.accessCode && hostFingerprint) && !saved;
+  async function saveComputer() {
+    if (!info?.accessCode || !hostFingerprint) return;
+    try {
+      setDevice(await api.saveComputer(info.hostName, hostFingerprint, info.accessCode, meta.address));
+      setSaveMsg("Saved. Ask them to choose \"Trust this device\" so you can connect with the PIN.");
+    } catch (e) {
+      setSaveMsg(String(e));
+    }
+  }
+
   const d = decoder.current?.stats;
   return (
     <div className="viewer">
@@ -197,6 +222,15 @@ export function Viewer({
             Security code <span className="mono">{verification}</span>
           </span>
         )}
+        {canSave && (
+          <button
+            onClick={saveComputer}
+            title="Remember this computer so you can connect later with its PIN (it must trust this device too)"
+          >
+            Save this computer
+          </button>
+        )}
+        {saveMsg && <span className="small muted">{saveMsg}</span>}
         <span className="spacer" />
         <button onClick={() => setShowStats(!showStats)}>{showStats ? "Hide stats" : "Stats"}</button>
         <button onClick={toggleFullscreen} title="Ctrl+Alt+Shift+F">

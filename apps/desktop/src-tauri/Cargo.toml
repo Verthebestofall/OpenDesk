@@ -32,6 +32,7 @@ opendesk-media = { version = "0.1.0", path = "../../../crates/opendesk-media" }
 opendesk-signaling = { version = "0.1.0", path = "../../../server/signaling" }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
 arboard = { version = "3", default-features = false }
+tauri-plugin-autostart = "2"
 
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-updater = "2"

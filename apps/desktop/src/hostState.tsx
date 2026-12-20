@@ -9,6 +9,8 @@ export interface HostState {
   viewerName: string | null;
   viewOnly: boolean;
   verification: string | null;
+  unattended: boolean;
+  trusted: boolean;
   stats: Extract<HostEvent, { kind: "stats" }> | null;
   lastReason: string | null;
 }
@@ -20,6 +22,8 @@ const initial: HostState = {
   viewerName: null,
   viewOnly: false,
   verification: null,
+  unattended: false,
+  trusted: false,
   stats: null,
   lastReason: null,
 };
@@ -38,7 +42,15 @@ export function HostProvider({ children }: { children: React.ReactNode }) {
           case "request":
             return { ...p, phase: "request" };
           case "connected":
-            return { ...p, phase: "live", viewerName: e.viewerName, viewOnly: e.viewOnly, verification: e.verification };
+            return {
+              ...p,
+              phase: "live",
+              viewerName: e.viewerName,
+              viewOnly: e.viewOnly,
+              verification: e.verification,
+              unattended: e.unattended,
+              trusted: e.trusted,
+            };
           case "stats":
             return { ...p, stats: e };
           case "ended":
@@ -64,7 +76,13 @@ export function HostOverlay() {
   const s = useHost();
   const [allowControl, setAllowControl] = useState(true);
   const [viewOnly, setViewOnly] = useState(false);
+  const [trusted, setTrusted] = useState(false);
+  const [trustMsg, setTrustMsg] = useState<string | null>(null);
   useEffect(() => setViewOnly(s.viewOnly), [s.viewOnly, s.phase]);
+  useEffect(() => {
+    setTrusted(s.trusted);
+    setTrustMsg(null);
+  }, [s.trusted, s.phase]);
 
   if (s.phase === "request") {
     return (
@@ -97,6 +115,7 @@ export function HostOverlay() {
         <span>
           ● <strong>{s.viewerName}</strong> {viewOnly ? "is viewing" : "is viewing and controlling"} your
           screen
+          {s.unattended && <span className="small"> · unattended (trusted device + PIN)</span>}
           {s.stats && (
             <span className="small">
               {" "}
@@ -122,6 +141,23 @@ export function HostOverlay() {
             />
             View only
           </label>
+          {!trusted && (
+            <button
+              title="Lets this device connect later without you clicking Allow, if it also knows your unattended PIN"
+              onClick={() =>
+                api
+                  .hostTrustViewer()
+                  .then(() => {
+                    setTrusted(true);
+                    setTrustMsg("Trusted");
+                  })
+                  .catch((e) => setTrustMsg(String(e)))
+              }
+            >
+              Trust this device
+            </button>
+          )}
+          {trustMsg && <span className="small">{trustMsg}</span>}
           <button className="danger" onClick={() => api.hostStop()}>
             Disconnect
           </button>
