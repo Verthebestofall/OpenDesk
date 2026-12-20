@@ -2,12 +2,14 @@
 resolver = "2"
 members = [
     "crates/opendesk-core",
+    "crates/opendesk-media",
+    "crates/opendesk-session",
     "server/signaling",
-    "apps/desktop/src-tauri",
+    "apps/desktop/src-tauri", "crates/opendesk-media", "crates/opendesk-session",
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "AGPL-3.0-only"
 

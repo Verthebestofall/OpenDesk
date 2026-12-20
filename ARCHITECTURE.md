@@ -3,25 +3,37 @@
 ## Components
 
 ```
-┌────────────────────────── OpenDesk desktop app (Tauri) ──────────────────────────┐
-│  React UI (WebView2)  ◄── IPC commands ──►  Rust backend                          │
-│                                              ├─ settings store (JSON, app dir)    │
-│                                              ├─ opendesk-core (codes, PIN, limits)│
-│                                              ├─ capture   (DXGI Desktop Dup.)  P2 │
-│                                              ├─ encoder   (Media Foundation H.264,│
-│                                              │             openh264 fallback)  P6 │
-│                                              ├─ input     (SendInput)          P3 │
-│                                              └─ transport (webrtc-rs)        P3-4 │
-└───────────────────────────────────────────────────────────────────────────────────┘
-          │  WebSocket (wss)                        ▲ DTLS-SRTP media + SCTP data
-          ▼                                         │ channels, peer-to-peer
-┌─────────────────────┐                   ┌─────────┴─────────┐
-│ opendesk-signaling   │                   │ coturn (STUN/TURN) │  only if P2P fails
-│ introduces peers     │                   └───────────────────┘
-└─────────────────────┘
+┌──────────────────────────── OpenDesk desktop app (Tauri 2) ─────────────────────────────┐
+│ React UI (WebView2)                     Rust backend (apps/desktop/src-tauri)           │
+│  ├─ viewer: WebCodecs H.264 → canvas ◄── raw IPC channel ── remote.rs (host & viewer)   │
+│  └─ pages, approval dialog, red bar      ├─ settings.json, history.json, identity.pem   │
+│                                          ├─ built-in signaling server (port 47800)      │
+│                                          ├─ opendesk-session: WebRTC, host, viewer,     │
+│                                          │   input (enigo), auth, signaling client      │
+│                                          ├─ opendesk-media: capture (DXGI / X11 /       │
+│                                          │   xcap), H.264 (OpenH264)                    │
+│                                          └─ opendesk-core: codes, PIN, limiter,         │
+│                                              control messages, video framing            │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
+          │  WebSocket (ws on a LAN, wss online)      ▲ DTLS + SCTP data channels,
+          ▼                                           │ peer-to-peer
+┌──────────────────────────────┐            ┌─────────┴─────────┐
+│ opendesk-signaling           │            │ coturn (STUN/TURN) │  only if P2P fails
+│ (in the app, or self-hosted) │            └───────────────────┘
+└──────────────────────────────┘
 ```
 
-`P2`…`P6` mark the phase in which a part lands (see [PLAN.md](PLAN.md)). Unmarked parts exist.
+## Latency path
+
+capture thread (DXGI frame-changed wait) → one-slot "newest frame" mailbox → encode
+thread (OpenH264, skips while the video channel has > 256 KiB queued) → 16 KiB chunks on
+an unordered, no-retransmit data channel → reassembler (drops late or incomplete frames
+and asks for a keyframe once) → raw IPC → WebCodecs `optimizeForLatency` → canvas.
+Nothing in the path waits for an old frame. Control messages and input use a separate
+reliable, ordered channel. Bitrate backs off 25% when the channel backs up and recovers
+10% per second.
+
+Hardware encoding (Media Foundation) is planned for Phase 6; see [PLAN.md](PLAN.md).
 
 ## Connection flow (Remote Support)
 
@@ -36,16 +48,30 @@
    DTLS-encrypted connection. The signaling server is no longer involved.
 7. When either side leaves, the session and its code are destroyed (single use).
 
-Peer identity: each device has a long-term key pair (Phase 4). Its DTLS certificate
-fingerprint is bound to the device identity and shown to users for verification, so a
-malicious signaling server cannot man-in-the-middle a session undetected.
+Peer identity: each device keeps a long-term certificate (`identity.pem`, ECDSA P-256,
+made by webrtc-rs). Both sides show a 6-digit security code derived from the two DTLS
+fingerprints in the SDP, so a signaling server that swapped in its own keys would show
+different codes on the two screens.
 
 ## Remote Access (own devices, unattended)
 
-Planned for Phase 5. A device pairs with another once, exchanging public keys (trusted
-device list). Unattended connections require **both** a trusted device key **and** the
-host's PIN, which is verified against an Argon2id hash on the host. Unattended access is
-off by default and needs a PIN and an explicit consent dialog to turn on.
+1. Connect once with a support code. On the host, choose **Trust this device** in the
+   red bar: the viewer's certificate fingerprint goes into `trustedDevices`. On the
+   viewer, choose **Save this computer**: the host's fingerprint and access code go into
+   `savedComputers`.
+2. With unattended access on (PIN + consent dialog), the host registers a stable
+   12-digit access code (derived from its device id) with the signaling server and
+   renews it every 4 minutes.
+3. A connection to that code is approved at the server automatically, but nothing is
+   shared yet. The viewer first checks that the host presents the saved fingerprint
+   (otherwise it stops and never sends the PIN), then sends the PIN over the encrypted
+   control channel.
+4. The host accepts only if the viewer's fingerprint is trusted **and** the PIN matches
+   the Argon2id hash. Failures are limited per device and globally. On success the
+   window comes forward and the red bar shows, as for any session.
+
+This runs inside the app, so it works while the user is signed in. Reaching the
+sign-in screen, lock screen and UAC prompts needs a Windows service (not built yet).
 
 ## Signaling protocol
 
@@ -62,10 +88,13 @@ Messages are at most 64 KiB.
 
 ## Local storage
 
-`%APPDATA%\com.opendesk.remote\settings.json`, written atomically. It holds the device ID,
-the name, the Argon2id PIN hash, preferences and the signaling URL. SQLite will be
-introduced in Phase 5, when connection history and the trusted-device list need queries.
-Private keys go in Windows Credential Manager (DPAPI), not in this file.
+In the app config directory (`%APPDATA%\com.opendesk.remote\` on Windows), all written
+atomically:
+- `settings.json`: device id and name, Argon2id PIN hash, preferences, signaling URL,
+  STUN/TURN servers, trusted devices and saved computers.
+- `history.json`: the last 200 connections. Never sent anywhere.
+- `identity.pem`: the device certificate and private key (owner-only permissions on
+  Linux/macOS; the per-user profile on Windows). Moving it to DPAPI is planned.
 
 ## Cross-platform plan
 

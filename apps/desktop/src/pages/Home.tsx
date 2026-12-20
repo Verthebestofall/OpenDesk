@@ -1,11 +1,12 @@
 import { PageProps } from "../App";
-import { NotYet } from "../components/Roadmap";
+import { ConnectCard } from "../components/ConnectCard";
 import { SupportCodeCard } from "../components/SupportCodeCard";
 
-export function Home({ device, go }: PageProps) {
+export function Home({ device, go, startViewer, ended }: PageProps) {
   return (
     <>
       <h1>Welcome</h1>
+      {ended && <div className="toast ok">Session ended: {ended}</div>}
       <div className="grid">
         <section className="card">
           <h2>This computer</h2>
@@ -27,20 +28,12 @@ export function Home({ device, go }: PageProps) {
         <section className="card">
           <h2>Get help</h2>
           <p className="muted">Share a one-time code with someone you trust.</p>
-          <SupportCodeCard />
+          <SupportCodeCard device={device} />
         </section>
 
         <section className="card wide">
           <h2>Connect to a computer</h2>
-          <div className="row">
-            <input placeholder="Support code, e.g. 4829 1037 5521" disabled />
-            <button className="primary" disabled>
-              Connect
-            </button>
-          </div>
-          <NotYet phase="Phases 3–4">
-            Connecting needs screen streaming and the WebRTC link, which are not built yet.
-          </NotYet>
+          <ConnectCard device={device} onConnected={startViewer} />
         </section>
       </div>
     </>

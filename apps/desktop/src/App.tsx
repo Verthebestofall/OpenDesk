@@ -8,6 +8,9 @@ import { SettingsPage } from "./pages/Settings";
 import { About } from "./pages/About";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { UpdateState } from "./updater";
+import { HostOverlay, HostProvider } from "./hostState";
+import { Viewer } from "./components/Viewer";
+import { ConnectionMeta, StartViewer, ViewerSink } from "./components/ConnectCard";
 
 export type Page = "home" | "devices" | "support" | "sessions" | "settings" | "about";
 
@@ -32,6 +35,11 @@ export default function App() {
   const [device, setDevice] = useState<DeviceInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [update, setUpdate] = useState<UpdateState>({ kind: "idle" });
+  const [viewer, setViewer] = useState<{
+    attach: (s: ViewerSink) => void;
+    meta: ConnectionMeta;
+  } | null>(null);
+  const [ended, setEnded] = useState<string | null>(null);
 
   useEffect(() => {
     api.deviceInfo().then(setDevice).catch((e) => setError(String(e)));
@@ -48,9 +56,31 @@ export default function App() {
   if (error) return <div className="fatal">Could not start: {error}</div>;
   if (!device) return <div className="fatal">Loading…</div>;
 
-  const props = { device, setDevice, go: setPage, update, setUpdate };
+  const startViewer: StartViewer = (attach, meta) => {
+    setEnded(null);
+    setViewer({ attach, meta });
+  };
+  const props = { device, setDevice, go: setPage, update, setUpdate, startViewer, ended };
+
+  if (viewer) {
+    return (
+      <HostProvider>
+        <Viewer
+          register={viewer.attach}
+          meta={viewer.meta}
+          device={device}
+          setDevice={setDevice}
+          onEnd={(reason) => {
+            setViewer(null);
+            setEnded(reason);
+          }}
+        />
+      </HostProvider>
+    );
+  }
 
   return (
+    <HostProvider>
     <div className="shell">
       <nav className="sidebar">
         <div className="brand">
@@ -69,15 +99,17 @@ export default function App() {
         <div className="sidebar-foot">v{device.version} · pre-release</div>
       </nav>
       <main className="content">
+        <HostOverlay />
         <UpdateBanner auto={device.autoUpdate} state={update} setState={setUpdate} />
         {page === "home" && <Home {...props} />}
         {page === "devices" && <Devices {...props} />}
         {page === "support" && <Support {...props} />}
-        {page === "sessions" && <Sessions />}
+        {page === "sessions" && <Sessions {...props} />}
         {page === "settings" && <SettingsPage {...props} />}
         {page === "about" && <About device={device} />}
       </main>
     </div>
+    </HostProvider>
   );
 }
 
@@ -87,4 +119,7 @@ export interface PageProps {
   go: (p: Page) => void;
   update: UpdateState;
   setUpdate: (s: UpdateState) => void;
+  startViewer: StartViewer;
+  /** Why the last viewer session ended, if one just did. */
+  ended: string | null;
 }

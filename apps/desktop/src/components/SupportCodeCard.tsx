@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
-import { api, SupportCode } from "../api";
+import { api, DeviceInfo, SupportCode } from "../api";
+import { useHost } from "../hostState";
 
-export function SupportCodeCard() {
+/** Generates a one-time code and registers it so someone can connect with it. */
+export function SupportCodeCard(_props: { device: DeviceInfo }) {
   const [code, setCode] = useState<SupportCode | null>(null);
   const [now, setNow] = useState(Date.now());
   const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const host = useHost();
 
   useEffect(() => {
     if (!code) return;
@@ -12,16 +16,31 @@ export function SupportCodeCard() {
     return () => clearInterval(t);
   }, [code]);
 
+  // A finished or declined session uses up the code.
+  useEffect(() => {
+    if (host.phase === "idle" && code && host.lastReason) setCode(null);
+  }, [host.phase]);
+
   const remaining = code ? Math.max(0, Math.round((code.expiresAtMs - now) / 1000)) : 0;
   const expired = code !== null && remaining === 0;
 
   async function generate() {
     setCopied(false);
-    setCode(await api.generateSupportCode());
-    setNow(Date.now());
+    setError(null);
+    await api.hostStop().catch(() => {});
+    const c = await api.generateSupportCode();
+    try {
+      await api.hostStart(c.code);
+      setCode(c);
+      setNow(Date.now());
+    } catch (e) {
+      setError(String(e));
+      await api.cancelSupportCode();
+    }
   }
 
   async function cancel() {
+    await api.hostStop().catch(() => {});
     await api.cancelSupportCode();
     setCode(null);
   }
@@ -32,10 +51,15 @@ export function SupportCodeCard() {
     setCopied(true);
   }
 
+  if (host.phase === "live") {
+    return <p className="muted">A session is running. End it from the red bar at the top.</p>;
+  }
+
   if (!code || expired) {
     return (
       <div className="code-card">
         {expired && <p className="muted">That code expired.</p>}
+        {error && <p className="err-text">{error}</p>}
         <button className="primary" onClick={generate}>
           Generate support code
         </button>
@@ -54,9 +78,19 @@ export function SupportCodeCard() {
       <div className="code" aria-label="support code">
         {code.code}
       </div>
+      {host.builtin && host.lanIp && (
+        <div>
+          Address: <span className="mono">{host.lanIp}</span>
+        </div>
+      )}
       <div className="muted">
-        Expires in {m}:{s}
+        Waiting for them to connect · expires in {m}:{s}
       </div>
+      {host.builtin && (
+        <p className="muted small">
+          They enter the code and this address in OpenDesk on a computer on the same network.
+        </p>
+      )}
       <div className="row">
         <button onClick={copy}>{copied ? "Copied" : "Copy"}</button>
         <button onClick={generate}>New code</button>

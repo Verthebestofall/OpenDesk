@@ -26,15 +26,18 @@ scammers. This document lists who we defend against and how. It will be revised 
 | Threat | Mitigation | Status |
 | --- | --- | --- |
 | A guesses a support code | 12 digits (10¹² space), 5-min TTL, single use, per-IP exponential lockout, **and the host must approve every connection** | Done, tested |
-| A guesses an unattended PIN | PIN needs a trusted device key as well; host-side attempt limiter; Argon2id hash; trivial PINs rejected | Hash and limiter done; enforcement Phase 5 |
-| B reads or alters a session | WebRTC DTLS-SRTP end-to-end; signaling over TLS (`wss://`) | Phase 3–4 |
-| C impersonates a peer (MITM) | DTLS fingerprints bound to long-term device keys and shown for verification; the server only forwards opaque blobs | Phase 4 |
+| A guesses an unattended PIN | PIN needs a trusted device key as well; host-side attempt limiter; Argon2id hash; trivial PINs rejected | Done, tested: trusted fingerprint + Argon2id PIN, lockout per device and globally |
+| B reads or alters a session | WebRTC DTLS end-to-end (data channels); signaling over TLS (`wss://`) when configured | Done |
+| C impersonates a peer (MITM) | Security code from both DTLS fingerprints shown on both screens; saved computers are pinned by fingerprint and the PIN is only sent after the host proves it | Done, tested |
 | C logs metadata | Self-hostable server; logs no codes or payloads by default; documented | Partly done |
 | C or A floods the server | 64 KiB message cap, one client per session, expiry sweep; reverse-proxy connection limits documented | Partly done |
-| D talks a user into approving | Approval dialog names what is being granted; permanent on-screen indicator; one-click disconnect; no silent or hidden mode, ever | Phase 3 |
-| E reads the PIN | Only a hash is stored; private keys in DPAPI-protected Credential Manager. Same-user malware is out of scope: it can already control the desktop | By design |
-| Unauthorized background access | Unattended mode off by default, needs PIN + consent; no service runs unless enabled | Done (setting); Phase 5 (service) |
+| D talks a user into approving | Approval dialog names what is being granted; permanent on-screen indicator; one-click disconnect; view-only by choice; no silent or hidden mode, ever | Done |
+| E reads the PIN | Only a hash is stored; the device key is in the user's profile (DPAPI planned). Same-user malware is out of scope: it can already control the desktop | By design |
+| Unauthorized background access | Unattended mode off by default, needs PIN + consent; no service runs unless enabled | Done; unattended sessions bring the window forward and show the red bar |
 | Replay of signaling messages | Codes are single-use; DTLS handshakes are fresh per session; Phase 4 adds signed, nonce-bearing join requests for unattended mode | Phase 4–5 |
+| A locks the owner out | The global PIN lockout means many wrong PINs from anywhere delay the owner too. Accepted: it is temporary and the alternative helps brute force | Known trade-off |
+| A squats the access code | The access code is derived from the device id and not secret; someone could register it first on a shared server. The viewer then sees a fingerprint mismatch and never sends the PIN | Done |
+| Malformed peer or server input | Size caps; property tests feed random and hostile bytes to every parser | Done, tested |
 
 ## Non-goals
 
