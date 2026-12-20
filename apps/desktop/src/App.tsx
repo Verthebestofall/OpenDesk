@@ -6,7 +6,7 @@ import { Support } from "./pages/Support";
 import { Sessions } from "./pages/Sessions";
 import { SettingsPage } from "./pages/Settings";
 import { About } from "./pages/About";
-import { UpdateBanner } from "./components/UpdateBanner";
+import { runCheck, UpdateBanner } from "./components/UpdateBanner";
 import { UpdateState } from "./updater";
 import { HostOverlay, HostProvider } from "./hostState";
 import { Viewer } from "./components/Viewer";
@@ -96,7 +96,22 @@ export default function App() {
             {n.label}
           </button>
         ))}
-        <div className="sidebar-foot">v{device.version} · pre-release</div>
+        <div className="sidebar-foot">
+          <div>v{device.version} · pre-release</div>
+          <button
+            className="update-btn"
+            disabled={["checking", "downloading", "installing"].includes(update.kind)}
+            onClick={() => runCheck(true, setUpdate)}
+          >
+            {update.kind === "checking"
+              ? "Checking…"
+              : update.kind === "downloading" || update.kind === "installing"
+                ? "Updating…"
+                : update.kind === "none"
+                  ? "Up to date ✓"
+                  : "Check for updates"}
+          </button>
+        </div>
       </nav>
       <main className="content">
         <HostOverlay />

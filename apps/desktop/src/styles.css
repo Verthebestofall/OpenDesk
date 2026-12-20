@@ -97,3 +97,4 @@ label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); }
 table.history { width: 100%; border-collapse: collapse; font-size: 13px; }
 table.history th, table.history td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border, rgba(127,127,127,.2)); }
 .modal-back { z-index: 50; }
+.update-btn { margin-top: 6px; width: 100%; font-size: 12px; padding: 4px 6px; }
