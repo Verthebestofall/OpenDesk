@@ -10,6 +10,7 @@ export interface DeviceInfo {
   unattendedEnabled: boolean;
   signalingUrl: string;
   theme: Theme;
+  autoUpdate: boolean;
   version: string;
 }
 
@@ -27,6 +28,7 @@ export const api = {
     invoke<DeviceInfo>("set_unattended", { enabled, consent }),
   setSignalingUrl: (url: string) => invoke<DeviceInfo>("set_signaling_url", { url }),
   setTheme: (theme: Theme) => invoke<DeviceInfo>("set_theme", { theme }),
+  setAutoUpdate: (enabled: boolean) => invoke<DeviceInfo>("set_auto_update", { enabled }),
   generateSupportCode: () => invoke<SupportCode>("generate_support_code"),
   cancelSupportCode: () => invoke<void>("cancel_support_code"),
 };

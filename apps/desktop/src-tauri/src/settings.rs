@@ -25,6 +25,10 @@ pub struct Settings {
     pub signaling_url: String,
     #[serde(default = "default_theme")]
     pub theme: String,
+    /// Install new releases automatically when the app starts. On by default; the app
+    /// always shows a visible notice while it updates.
+    #[serde(default = "default_true")]
+    pub auto_update: bool,
 }
 
 fn default_signaling() -> String {
@@ -32,6 +36,9 @@ fn default_signaling() -> String {
 }
 fn default_theme() -> String {
     "system".into()
+}
+fn default_true() -> bool {
+    true
 }
 
 impl Settings {
@@ -43,6 +50,7 @@ impl Settings {
             unattended_enabled: false,
             signaling_url: default_signaling(),
             theme: default_theme(),
+            auto_update: true,
         }
     }
 }
@@ -104,6 +112,14 @@ mod tests {
         assert_eq!(first.device_id, second.device_id);
         assert_eq!(second.device_name, "Test PC");
         assert!(!second.unattended_enabled);
+        assert!(second.auto_update);
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn older_settings_files_default_to_auto_update() {
+        let old = r#"{"deviceId":"0123456789abcdef0123456789abcdef","deviceName":"Old PC"}"#;
+        let s: Settings = serde_json::from_str(old).unwrap();
+        assert!(s.auto_update);
     }
 }

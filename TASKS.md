@@ -14,6 +14,13 @@
 - [x] CI, release and Pages workflows; issue and PR templates
 - [x] GitHub Pages site
 
+## Auto-update — done
+- [x] Tauri updater + process plugins, signed update artifacts
+- [x] Start-up check, visible banner, Settings toggle and manual check
+- [x] Release workflow: single `OpenDesk-Setup.exe`, `latest.json`, signature, checksums
+- [ ] Maintainer: add `TAURI_SIGNING_PRIVATE_KEY` secret, make the repo public, tag v0.1.0
+- [ ] Authenticode code signing so SmartScreen stops warning (Phase 8)
+
 ## Phase 2 — next
 - [ ] `capture` module: DXGI Desktop Duplication behind a `Capturer` trait
 - [ ] Monitor enumeration plus a monitor picker in the UI
