@@ -1,0 +1,83 @@
+//! Real WebRTC between two peers in one process, over the machine's network interface.
+
+use opendesk_core::session::Control;
+use opendesk_session::peer::{IceConfig, Peer, PeerEvent, PendingOffer};
+use std::time::{Duration, Instant};
+
+async fn connect() -> (Peer, Peer) {
+    let ice = IceConfig::default();
+    let (pending_offer, offer) = PendingOffer::new(&ice).await.expect("offer");
+    let (pending_answer, answer) = Peer::answer(&ice, offer).await.expect("answer");
+    let (viewer, host) = tokio::join!(pending_offer.accept(answer), pending_answer.connected());
+    (
+        viewer.expect("viewer connects"),
+        host.expect("host connects"),
+    )
+}
+
+async fn next_control(p: &mut Peer) -> Control {
+    loop {
+        match tokio::time::timeout(Duration::from_secs(5), p.events.recv()).await {
+            Ok(Some(PeerEvent::Control(c))) => return c,
+            Ok(Some(_)) => continue,
+            other => panic!("no control message: {}", other.is_ok()),
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn connects_and_exchanges_control_and_video() {
+    let (mut viewer, mut host) = connect().await;
+    viewer
+        .send_control(&Control::RequestKeyframe)
+        .await
+        .unwrap();
+    assert_eq!(next_control(&mut host).await, Control::RequestKeyframe);
+
+    let chunk = vec![7u8; 16 * 1024];
+    host.send_video(&chunk).await.unwrap();
+    let got = loop {
+        match tokio::time::timeout(Duration::from_secs(5), viewer.events.recv())
+            .await
+            .unwrap()
+        {
+            Some(PeerEvent::Video(b)) => break b,
+            Some(_) => continue,
+            None => panic!("closed"),
+        }
+    };
+    assert_eq!(&got[..], &chunk[..]);
+
+    // Round trip over the control channel, measured.
+    let mut rtts = Vec::new();
+    for i in 0..50 {
+        let t = Instant::now();
+        viewer.send_control(&Control::Ping { t: i }).await.unwrap();
+        let Control::Ping { t: echoed } = next_control(&mut host).await else {
+            panic!()
+        };
+        host.send_control(&Control::Pong { t: echoed })
+            .await
+            .unwrap();
+        assert_eq!(next_control(&mut viewer).await, Control::Pong { t: i });
+        rtts.push(t.elapsed().as_secs_f64() * 1000.0);
+    }
+    rtts.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    println!(
+        "control-channel RTT on this machine: p50 {:.2} ms, p95 {:.2} ms",
+        rtts[25], rtts[47]
+    );
+    assert!(rtts[25] < 50.0);
+
+    viewer.close().await;
+    let closed = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            match host.events.recv().await {
+                Some(PeerEvent::Closed) | None => return,
+                _ => {}
+            }
+        }
+    })
+    .await;
+    assert!(closed.is_ok(), "host notices the viewer leaving");
+}

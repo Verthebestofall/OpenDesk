@@ -3,8 +3,9 @@ resolver = "2"
 members = [
     "crates/opendesk-core",
     "crates/opendesk-media",
+    "crates/opendesk-session",
     "server/signaling",
-    "apps/desktop/src-tauri", "crates/opendesk-media",
+    "apps/desktop/src-tauri", "crates/opendesk-media", "crates/opendesk-session",
 ]
 
 [workspace.package]

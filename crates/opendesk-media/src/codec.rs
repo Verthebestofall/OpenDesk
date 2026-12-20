@@ -57,6 +57,7 @@ pub struct H264Encoder {
     force_key: bool,
 }
 
+const SLICE: u32 = 24_000;
 fn config(s: EncoderSettings) -> EncoderConfig {
     let threads = std::thread::available_parallelism()
         .map(|n| n.get())
@@ -76,6 +77,7 @@ fn config(s: EncoderSettings) -> EncoderConfig {
         .intra_frame_period(IntraFramePeriod::from_num_frames(0))
         .sps_pps_strategy(SpsPpsStrategy::ConstantId)
         .num_threads(threads)
+        .max_slice_len(SLICE)
 }
 
 impl H264Encoder {
