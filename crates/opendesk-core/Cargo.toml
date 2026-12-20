@@ -1,0 +1,13 @@
+[package]
+name = "opendesk-core"
+description = "Shared, platform-independent logic for OpenDesk Remote"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+rand.workspace = true
+argon2.workspace = true

@@ -1,0 +1,89 @@
+# OpenDesk Remote
+
+A free, open-source, standalone remote desktop app for Windows, in the spirit of the
+original Chrome Remote Desktop: install it, generate a code, done. No browser, no
+extension, no account, no telemetry.
+
+> [!WARNING]
+> **Pre-release (v0.1.0, Phase 1 of 8).** Remote viewing and control are **not built
+> yet**. What exists today: the desktop app shell, device identity, one-time support
+> codes, PIN storage, and a working, tested signaling server. See
+> [PROGRESS.md](PROGRESS.md) for exactly what works and [PLAN.md](PLAN.md) for the road
+> to 1.0.
+
+## Planned features
+
+| Remote Access (your own computers) | Remote Support (helping someone) |
+| --- | --- |
+| Name and register your computers | Generate a 12-digit, 5-minute, single-use code |
+| PIN + trusted-device authorization | The other person enters it |
+| Optional unattended access (explicit opt-in) | You approve or deny every request |
+| Start with Windows (opt-in) | Disconnect any time, no account needed |
+
+One app is both host and client. Connections are peer-to-peer and end-to-end encrypted
+(WebRTC / DTLS-SRTP), falling back to an encrypted TURN relay only when a direct path
+can't be found. No router port forwarding needed.
+
+## Download
+
+Installers will appear on the [Releases](../../releases) page with SHA-256 checksums:
+
+```
+OpenDesk-Setup-x64.exe      installer
+OpenDesk-Portable-x64.exe   no install needed
+SHA256SUMS.txt
+```
+
+Verify a download in PowerShell:
+
+```powershell
+Get-FileHash .\OpenDesk-Setup-x64.exe -Algorithm SHA256
+```
+
+## Build from source
+
+Requirements: Windows 10/11, [Rust](https://rustup.rs) (stable), Node.js 20+, and the
+Visual Studio 2022 Build Tools (C++ workload). WebView2 ships with Windows 11.
+
+```powershell
+git clone https://github.com/Verthebestofall/OpenDesk
+cd OpenDesk\apps\desktop
+npm install
+npm run tauri dev      # run the app
+npm run tauri build    # build the installer into target\release\bundle\nsis
+```
+
+Run the tests from the repo root:
+
+```powershell
+cargo test --workspace
+```
+
+## Self-hosting
+
+Internet connections need a small signaling server (and optionally a TURN relay). Both
+run from one `docker compose up`. See [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md).
+
+## Repository layout
+
+```
+apps/desktop/          Tauri + React desktop app (host and client)
+crates/opendesk-core/  Shared logic: codes, PIN hashing, rate limiting, protocol
+server/signaling/      Self-hostable signaling server (Rust, axum, WebSocket)
+deploy/                Docker Compose for signaling + TURN + TLS
+docs/                  Architecture, threat model, self-hosting, tech evaluation
+site/                  GitHub Pages website
+```
+
+## Documentation
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): how the pieces fit
+- [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md): what we defend against and how
+- [docs/TECH_EVALUATION.md](docs/TECH_EVALUATION.md): stack choices, risks, licensing
+- [SECURITY.md](SECURITY.md): reporting vulnerabilities
+- [CONTRIBUTING.md](CONTRIBUTING.md)
+
+## License
+
+[GNU AGPL v3](LICENSE). See [docs/TECH_EVALUATION.md](docs/TECH_EVALUATION.md#licensing)
+for why, and what it means for forks and self-hosted servers.

@@ -1,0 +1,84 @@
+import { useEffect, useState } from "react";
+import { api, DeviceInfo, Theme } from "./api";
+import { Home } from "./pages/Home";
+import { Devices } from "./pages/Devices";
+import { Support } from "./pages/Support";
+import { Sessions } from "./pages/Sessions";
+import { SettingsPage } from "./pages/Settings";
+import { About } from "./pages/About";
+
+export type Page = "home" | "devices" | "support" | "sessions" | "settings" | "about";
+
+const NAV: { id: Page; label: string; icon: string }[] = [
+  { id: "home", label: "Home", icon: "⌂" },
+  { id: "devices", label: "My Devices", icon: "▣" },
+  { id: "support", label: "Remote Support", icon: "⇄" },
+  { id: "sessions", label: "Active Sessions", icon: "◉" },
+  { id: "settings", label: "Settings", icon: "⚙" },
+  { id: "about", label: "About", icon: "ⓘ" },
+];
+
+function applyTheme(theme: Theme) {
+  const dark =
+    theme === "dark" ||
+    (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+}
+
+export default function App() {
+  const [page, setPage] = useState<Page>("home");
+  const [device, setDevice] = useState<DeviceInfo | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.deviceInfo().then(setDevice).catch((e) => setError(String(e)));
+  }, []);
+
+  useEffect(() => {
+    applyTheme(device?.theme ?? "system");
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => applyTheme(device?.theme ?? "system");
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [device?.theme]);
+
+  if (error) return <div className="fatal">Could not start: {error}</div>;
+  if (!device) return <div className="fatal">Loading…</div>;
+
+  const props = { device, setDevice, go: setPage };
+
+  return (
+    <div className="shell">
+      <nav className="sidebar">
+        <div className="brand">
+          <span className="logo">◧</span> OpenDesk
+        </div>
+        {NAV.map((n) => (
+          <button
+            key={n.id}
+            className={`nav ${page === n.id ? "active" : ""}`}
+            onClick={() => setPage(n.id)}
+          >
+            <span className="nav-icon">{n.icon}</span>
+            {n.label}
+          </button>
+        ))}
+        <div className="sidebar-foot">v{device.version} · pre-release</div>
+      </nav>
+      <main className="content">
+        {page === "home" && <Home {...props} />}
+        {page === "devices" && <Devices {...props} />}
+        {page === "support" && <Support {...props} />}
+        {page === "sessions" && <Sessions />}
+        {page === "settings" && <SettingsPage {...props} />}
+        {page === "about" && <About device={device} />}
+      </main>
+    </div>
+  );
+}
+
+export interface PageProps {
+  device: DeviceInfo;
+  setDevice: (d: DeviceInfo) => void;
+  go: (p: Page) => void;
+}

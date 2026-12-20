@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenDesk Remote: simple, open-source remote desktop</title>
+<meta name="description" content="A free, open-source, standalone remote desktop app for Windows. No browser, no extension, no account.">
+<style>
+  :root { --bg:#0f1216; --panel:#171b21; --text:#e8eaee; --muted:#9aa2b1; --accent:#5b8cff; --border:#262c35; --warn:#f4cf7a; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f5f6f8; --panel:#fff; --text:#16181d; --muted:#5d6573; --border:#e2e5ea; --accent:#2f6fed; --warn:#7a5200; } }
+  * { box-sizing:border-box } body { margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.6 "Segoe UI", system-ui, sans-serif }
+  .wrap { max-width:960px; margin:0 auto; padding:0 24px }
+  header { padding:18px 0; display:flex; justify-content:space-between; align-items:center }
+  .brand { font-weight:700; font-size:18px } .brand span { color:var(--accent) }
+  nav a { color:var(--muted); text-decoration:none; margin-left:20px } nav a:hover { color:var(--text) }
+  .hero { padding:72px 0 56px } h1 { font-size:46px; line-height:1.1; margin:0 0 16px; letter-spacing:-.5px }
+  .lede { font-size:19px; color:var(--muted); max-width:620px }
+  .btns { display:flex; gap:12px; margin-top:28px; flex-wrap:wrap }
+  .btn { padding:11px 20px; border-radius:9px; text-decoration:none; font-weight:600; border:1px solid var(--border); color:var(--text) }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff }
+  .status { margin-top:28px; padding:12px 16px; border:1px solid var(--border); border-left:3px solid var(--warn); border-radius:8px; background:var(--panel); color:var(--muted); font-size:14px }
+  .status b { color:var(--warn) }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; padding:24px 0 }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:20px }
+  .card h3 { margin:0 0 6px; font-size:16px } .card p { margin:0; color:var(--muted); font-size:15px }
+  h2 { font-size:26px; margin:48px 0 8px }
+  ol.phases { padding-left:20px; color:var(--muted) } ol.phases li.done { color:var(--text) }
+  ol.phases li.done::marker { color:var(--accent) }
+  footer { padding:48px 0; color:var(--muted); font-size:14px; border-top:1px solid var(--border); margin-top:56px }
+  footer a { color:var(--muted) }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><span>◧</span> OpenDesk Remote</div>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href="https://github.com/Verthebestofall/OpenDesk">GitHub</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1>Remote desktop,<br>without the browser.</h1>
+    <p class="lede">A free, open-source, standalone app for reaching your own computers or helping
+      someone else. Install it, share a code, connect. No extension, no account, no telemetry.</p>
+    <div class="btns">
+      <a class="btn primary" href="https://github.com/Verthebestofall/OpenDesk/releases">Download for Windows</a>
+      <a class="btn" href="https://github.com/Verthebestofall/OpenDesk">View source</a>
+    </div>
+    <div class="status"><b>In development.</b> OpenDesk is in Phase 1 of 8. The app shell, support codes and
+      signaling server work today; remote viewing and control are still being built. No installer has been
+      released yet.</div>
+  </section>
+
+  <section id="features">
+    <h2>What it will do</h2>
+    <div class="grid">
+      <div class="card"><h3>Remote Support</h3><p>Generate a 12-digit code that lasts five minutes and works once. You approve every connection.</p></div>
+      <div class="card"><h3>Remote Access</h3><p>Reach your own PCs with a trusted device plus a PIN. Unattended access is strictly opt-in.</p></div>
+      <div class="card"><h3>End-to-end encrypted</h3><p>Peer-to-peer WebRTC (DTLS-SRTP), with an encrypted relay only when a direct path isn't possible.</p></div>
+      <div class="card"><h3>No port forwarding</h3><p>NAT traversal with STUN/TURN works across home and office networks.</p></div>
+      <div class="card"><h3>Self-hostable</h3><p>Run your own signaling and relay server with a single <code>docker compose up</code>.</p></div>
+      <div class="card"><h3>Lightweight</h3><p>Rust and Tauri: a small installer, low memory use, and no bundled browser.</p></div>
+    </div>
+  </section>
+
+  <section id="roadmap">
+    <h2>Roadmap</h2>
+    <ol class="phases">
+      <li class="done">Architecture, threat model, scaffolding ✓</li>
+      <li>Desktop interface and local screen capture</li>
+      <li>LAN streaming and authorized remote input</li>
+      <li>Encrypted internet connectivity, signaling and relay</li>
+      <li>Trusted devices, temporary codes, unattended access</li>
+      <li>Hardware encoding, multi-monitor, performance</li>
+      <li>Security review and testing</li>
+      <li>Windows installer and 1.0 release</li>
+    </ol>
+  </section>
+
+  <footer>
+    OpenDesk Remote is free software under the GNU AGPL v3.
+    · <a href="https://github.com/Verthebestofall/OpenDesk/blob/main/SECURITY.md">Security</a>
+    · <a href="https://github.com/Verthebestofall/OpenDesk/blob/main/docs/THREAT_MODEL.md">Threat model</a>
+  </footer>
+</div>
+</body>
+</html>

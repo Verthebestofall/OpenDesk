@@ -1,0 +1,4 @@
+{$OPENDESK_DOMAIN} {
+	reverse_proxy /ws signaling:8080
+	reverse_proxy /healthz signaling:8080
+}
