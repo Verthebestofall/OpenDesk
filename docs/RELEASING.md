@@ -39,12 +39,13 @@ to reinstall by hand.
    `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/src-tauri/Cargo.toml` and
    `apps/desktop/package.json`. Run `cargo check` so `Cargo.lock` follows.
 2. Update `CHANGELOG.md`, commit, and merge to `main`.
-3. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
-4. The **Release** workflow builds, signs and publishes the release, marked latest.
-   Installed copies pick it up the next time they start.
+3. The **Release** workflow runs on every push to `main`. If there is no release yet for
+   that version, it builds and signs the installer and publishes release `v<version>`,
+   marked latest. Installed copies pick it up the next time they start. Pushes that
+   don't change the version skip the build.
 
-The workflow stops if the tag doesn't match the version in `tauri.conf.json`, or if the
-signing secret is missing.
+Pushing a tag `v<version>` by hand also works; the workflow stops if the tag doesn't
+match the version in `tauri.conf.json`, or if the signing secret is missing.
 
 Windows SmartScreen will warn about the installer until it is Authenticode-signed
 (planned for Phase 8). That is separate from the updater signature.

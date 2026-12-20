@@ -1,13 +1,20 @@
 name: Release
-# Push a tag such as v0.2.0 to build and publish a release. The tag must match "version"
-# in apps/desktop/src-tauri/tauri.conf.json.
+# Runs on every push to main. If no release exists yet for the "version" in
+# apps/desktop/src-tauri/tauri.conf.json, it builds one and publishes it as v<version>.
+# So to ship a new version: bump the version, merge to main. Pushing a tag v<version>
+# also works.
 #
 # The release holds one download, OpenDesk-Setup.exe. Installed copies read latest.json
 # from the newest release and update themselves; OpenDesk-Setup.exe.sig is the updater
 # signature they check before installing.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -23,17 +30,27 @@ jobs:
         with:
           node-version: 22
 
-      - name: Check the tag matches the app version
+      - name: Read the app version and skip if it is already released
         id: version
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $version = (Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ("v$version" -ne "${{ github.ref_name }}") {
+          $tag = "v$version"
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne $tag) {
             throw "Tag ${{ github.ref_name }} does not match app version $version in tauri.conf.json"
           }
+          $existing = gh release view $tag --repo "${{ github.repository }}" --json assets --jq '.assets[].name' 2>$null
+          $LASTEXITCODE = 0
+          $build = -not ($existing -match '^latest\.json$')
+          if (-not $build) { Write-Host "$tag is already released; nothing to do." }
           "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "build=$($build.ToString().ToLower())" >> $env:GITHUB_OUTPUT
 
       - name: Check the updater signing key is set
+        if: steps.version.outputs.build == 'true'
         shell: pwsh
         env:
           KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -43,6 +60,7 @@ jobs:
           }
 
       - name: Build and sign the installer
+        if: steps.version.outputs.build == 'true'
         working-directory: apps/desktop
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -52,10 +70,11 @@ jobs:
           npx tauri build
 
       - name: Collect the installer, signature, latest.json and checksums
+        if: steps.version.outputs.build == 'true'
         shell: pwsh
         run: |
           $version = "${{ steps.version.outputs.version }}"
-          $tag = "${{ github.ref_name }}"
+          $tag = "${{ steps.version.outputs.tag }}"
           New-Item -ItemType Directory out | Out-Null
           $setup = Get-ChildItem target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
           Copy-Item $setup.FullName out/OpenDesk-Setup.exe
@@ -78,7 +97,10 @@ jobs:
 
       # Published (not a draft) and marked latest, so installed copies see it.
       - uses: softprops/action-gh-release@v2
+        if: steps.version.outputs.build == 'true'
         with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: OpenDesk ${{ steps.version.outputs.version }}
           make_latest: true
           files: |
