@@ -1,11 +1,13 @@
 import { PageProps } from "../App";
-import { NotYet } from "../components/Roadmap";
+import { ConnectCard } from "../components/ConnectCard";
 import { SupportCodeCard } from "../components/SupportCodeCard";
 
-export function Support(_: PageProps) {
+export function Support({ device, startViewer, ended }: PageProps) {
+  const builtin = device.signalingUrl === "";
   return (
     <>
       <h1>Remote Support</h1>
+      {ended && <div className="toast ok">Session ended: {ended}</div>}
       <div className="grid">
         <section className="card">
           <h2>Get help</h2>
@@ -13,21 +15,16 @@ export function Support(_: PageProps) {
             Give this code to the person helping you. You'll be asked to approve before they can
             see your screen.
           </p>
-          <SupportCodeCard />
-          <NotYet phase="Phase 4">
-            The code is generated and expires locally; announcing it to the signaling server comes
-            with internet connectivity.
-          </NotYet>
+          <SupportCodeCard device={device} />
         </section>
         <section className="card">
           <h2>Give help</h2>
-          <div className="row">
-            <input placeholder="Enter their 12-digit code" disabled />
-            <button className="primary" disabled>
-              Connect
-            </button>
-          </div>
-          <NotYet phase="Phases 3–4">Viewing and controlling a remote screen.</NotYet>
+          <ConnectCard device={device} onConnected={startViewer} />
+          <p className="muted small">
+            {builtin
+              ? "Using the connection server built into OpenDesk, which works between computers on the same network. To connect over the internet, set a connection server in Settings."
+              : `Using the connection server ${device.signalingUrl}.`}
+          </p>
         </section>
       </div>
     </>

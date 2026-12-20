@@ -5,6 +5,7 @@ import { runCheck } from "../components/UpdateBanner";
 
 export function SettingsPage({ device, setDevice, update, setUpdate }: PageProps) {
   const [url, setUrl] = useState(device.signalingUrl);
+  const [ice, setIce] = useState(device.iceServers);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const run = async (f: () => Promise<typeof device>, ok: string) => {
@@ -35,16 +36,34 @@ export function SettingsPage({ device, setDevice, update, setUpdate }: PageProps
         </div>
       </section>
       <section className="card">
-        <h2>Signaling server</h2>
+        <h2>Connection server</h2>
         <p className="muted">
-          The server that introduces your computers to each other. Run your own with Docker — see
-          the self-hosting guide.
+          The server that introduces two computers to each other. Leave it empty to use the one
+          built into OpenDesk, which works on your local network. For connections over the
+          internet, run your own with Docker (see the self-hosting guide) and enter its wss://
+          address here.
         </p>
         <div className="row">
-          <input value={url} onChange={(e) => setUrl(e.target.value)} />
+          <input value={url} placeholder="Built-in (local network)" onChange={(e) => setUrl(e.target.value)} />
           <button
             disabled={url === device.signalingUrl}
             onClick={() => run(() => api.setSignalingUrl(url), "Server saved")}
+          >
+            Save
+          </button>
+        </div>
+      </section>
+      <section className="card">
+        <h2>NAT traversal (STUN / TURN)</h2>
+        <p className="muted">
+          Needed to connect across the internet. Empty means local network only, and no outside
+          server learns your address. Example: stun:stun.example.org:3478 or your own coturn.
+        </p>
+        <div className="row">
+          <input value={ice} placeholder="None" onChange={(e) => setIce(e.target.value)} />
+          <button
+            disabled={ice === device.iceServers}
+            onClick={() => run(() => api.setIceServers(ice), "Saved")}
           >
             Save
           </button>

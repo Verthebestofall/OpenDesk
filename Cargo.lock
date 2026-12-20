@@ -3177,6 +3177,9 @@ name = "opendesk-desktop"
 version = "0.1.0"
 dependencies = [
  "opendesk-core",
+ "opendesk-media",
+ "opendesk-session",
+ "opendesk-signaling",
  "serde",
  "serde_json",
  "tauri",
@@ -3184,6 +3187,7 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-updater",
  "thiserror 2.0.21",
+ "tokio",
 ]
 
 [[package]]

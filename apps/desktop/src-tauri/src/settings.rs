@@ -10,7 +10,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const DEFAULT_SIGNALING_URL: &str = "ws://127.0.0.1:8080/ws";
+/// Empty means "use the connection server built into the app" (local network).
+pub const DEFAULT_SIGNALING_URL: &str = "";
+/// The default from v0.1.0, which pointed at a server most people never ran.
+const OLD_DEFAULT_SIGNALING_URL: &str = "ws://127.0.0.1:8080/ws";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,6 +32,10 @@ pub struct Settings {
     /// always shows a visible notice while it updates.
     #[serde(default = "default_true")]
     pub auto_update: bool,
+    /// STUN/TURN URLs, comma-separated. Empty: local-network connections only, and no
+    /// third party learns this computer's address.
+    #[serde(default)]
+    pub ice_servers: String,
 }
 
 fn default_signaling() -> String {
@@ -51,6 +58,7 @@ impl Settings {
             signaling_url: default_signaling(),
             theme: default_theme(),
             auto_update: true,
+            ice_servers: String::new(),
         }
     }
 }
@@ -72,8 +80,14 @@ impl Store {
         default_name: impl FnOnce() -> String,
     ) -> std::io::Result<Settings> {
         match fs::read_to_string(&self.path) {
-            Ok(text) => serde_json::from_str(&text)
-                .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e)),
+            Ok(text) => {
+                let mut s: Settings = serde_json::from_str(&text)
+                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+                if s.signaling_url == OLD_DEFAULT_SIGNALING_URL {
+                    s.signaling_url = DEFAULT_SIGNALING_URL.into();
+                }
+                Ok(s)
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 let s = Settings::fresh(default_name());
                 self.save(&s)?;
@@ -121,5 +135,21 @@ mod tests {
         let old = r#"{"deviceId":"0123456789abcdef0123456789abcdef","deviceName":"Old PC"}"#;
         let s: Settings = serde_json::from_str(old).unwrap();
         assert!(s.auto_update);
+        assert_eq!(s.ice_servers, "");
+    }
+
+    #[test]
+    fn old_default_server_migrates_to_built_in() {
+        let dir =
+            std::env::temp_dir().join(format!("opendesk-test-{}", DeviceId::generate().as_str()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("settings.json"),
+            r#"{"deviceId":"0123456789abcdef0123456789abcdef","deviceName":"PC","signalingUrl":"ws://127.0.0.1:8080/ws"}"#,
+        )
+        .unwrap();
+        let s = Store::new(&dir).load_or_create(|| "x".into()).unwrap();
+        assert_eq!(s.signaling_url, "");
+        fs::remove_dir_all(dir).unwrap();
     }
 }

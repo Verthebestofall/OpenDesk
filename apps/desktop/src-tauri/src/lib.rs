@@ -1,5 +1,6 @@
 //! Tauri backend for OpenDesk Remote.
 
+mod remote;
 mod settings;
 
 use opendesk_core::{
@@ -29,6 +30,8 @@ struct DeviceInfo {
     has_pin: bool,
     unattended_enabled: bool,
     signaling_url: String,
+    ice_servers: String,
+    lan_ip: Option<String>,
     theme: String,
     auto_update: bool,
     version: &'static str,
@@ -51,6 +54,8 @@ fn info(s: &Settings) -> DeviceInfo {
         has_pin: s.pin_hash.is_some(),
         unattended_enabled: s.unattended_enabled,
         signaling_url: s.signaling_url.clone(),
+        ice_servers: s.ice_servers.clone(),
+        lan_ip: remote::lan_ip(),
         theme: s.theme.clone(),
         auto_update: s.auto_update,
         version: env!("CARGO_PKG_VERSION"),
@@ -125,8 +130,13 @@ fn clear_pin(state: State<AppState>) -> CmdResult<DeviceInfo> {
 #[tauri::command]
 fn set_signaling_url(state: State<AppState>, url: String) -> CmdResult<DeviceInfo> {
     let url = url.trim().to_string();
-    if !(url.starts_with("ws://") || url.starts_with("wss://")) || url.len() > 512 {
-        return Err("signaling URL must start with ws:// or wss://".into());
+    if !url.is_empty()
+        && (!(url.starts_with("ws://") || url.starts_with("wss://")) || url.len() > 512)
+    {
+        return Err(
+            "the server address must start with ws:// or wss:// (or be empty for the built-in one)"
+                .into(),
+        );
     }
     update(&state, |s| {
         s.signaling_url = url;
@@ -141,6 +151,24 @@ fn set_theme(state: State<AppState>, theme: String) -> CmdResult<DeviceInfo> {
     }
     update(&state, |s| {
         s.theme = theme;
+        Ok(())
+    })
+}
+
+#[tauri::command]
+fn set_ice_servers(state: State<AppState>, servers: String) -> CmdResult<DeviceInfo> {
+    let servers = servers.trim().to_string();
+    let ok = servers.len() <= 1024
+        && servers
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .all(|s| s.starts_with("stun:") || s.starts_with("turn:") || s.starts_with("turns:"));
+    if !ok {
+        return Err("use stun:, turn: or turns: addresses, separated by commas".into());
+    }
+    update(&state, |s| {
+        s.ice_servers = servers;
         Ok(())
     })
 }
@@ -191,6 +219,7 @@ pub fn run() {
             let dir = app.path().app_config_dir()?;
             let store = Store::new(&dir);
             let settings = store.load_or_create(default_device_name)?;
+            app.manage(std::sync::Arc::new(remote::Remote::default()));
             app.manage(AppState {
                 store,
                 settings: Mutex::new(settings),
@@ -207,6 +236,18 @@ pub fn run() {
             set_signaling_url,
             set_theme,
             set_auto_update,
+            set_ice_servers,
+            remote::list_monitors,
+            remote::host_start,
+            remote::host_decide,
+            remote::host_set_view_only,
+            remote::host_stop,
+            remote::viewer_connect,
+            remote::viewer_input,
+            remote::viewer_select_monitor,
+            remote::viewer_quality,
+            remote::viewer_request_keyframe,
+            remote::viewer_disconnect,
             generate_support_code,
             cancel_support_code,
         ])
