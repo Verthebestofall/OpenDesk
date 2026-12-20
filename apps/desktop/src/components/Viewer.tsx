@@ -34,6 +34,7 @@ export function Viewer({
   const decoder = useRef<StreamDecoder | null>(null);
   const [info, setInfo] = useState<ViewerSession | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [verification, setVerification] = useState<string | null>(null);
   const [showStats, setShowStats] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
   const [quality, setQuality] = useState<keyof typeof QUALITY>("balanced");
@@ -50,6 +51,7 @@ export function Viewer({
       event: (e) => {
         if (e.kind === "hostInfo") setInfo(e);
         else if (e.kind === "stats") setStats(e);
+        else if (e.kind === "connected") setVerification(e.verification);
         else if (e.kind === "ended") onEnd(e.reason);
       },
     });
@@ -187,6 +189,14 @@ export function Viewer({
           ))}
         </select>
         {viewOnly && <span className="pill">View only</span>}
+        {verification && (
+          <span
+            className="small muted"
+            title="The other computer shows a security code too. If the two codes differ, disconnect: someone may be intercepting the connection."
+          >
+            Security code <span className="mono">{verification}</span>
+          </span>
+        )}
         <span className="spacer" />
         <button onClick={() => setShowStats(!showStats)}>{showStats ? "Hide stats" : "Stats"}</button>
         <button onClick={toggleFullscreen} title="Ctrl+Alt+Shift+F">

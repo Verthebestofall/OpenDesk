@@ -36,6 +36,9 @@ pub struct Settings {
     /// third party learns this computer's address.
     #[serde(default)]
     pub ice_servers: String,
+    /// Copy and paste between the two computers during a session.
+    #[serde(default = "default_true")]
+    pub sync_clipboard: bool,
 }
 
 fn default_signaling() -> String {
@@ -59,6 +62,7 @@ impl Settings {
             theme: default_theme(),
             auto_update: true,
             ice_servers: String::new(),
+            sync_clipboard: true,
         }
     }
 }

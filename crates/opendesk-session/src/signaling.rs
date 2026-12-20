@@ -42,6 +42,11 @@ struct Conn {
 
 impl Conn {
     async fn open(url: &str) -> Result<Conn, SignalError> {
+        // wss:// uses rustls with the ring backend (the same crypto library WebRTC uses).
+        // (ring lacks post-quantum key exchange, hence the deprecation; fine for signaling,
+        // which carries no media and whose peers verify each other's keys end to end.)
+        #[allow(deprecated)]
+        let _ = rustls::crypto::ring::default_provider().install_default();
         let fut = connect_async(url);
         let (ws, _) = tokio::time::timeout(Duration::from_secs(10), fut)
             .await

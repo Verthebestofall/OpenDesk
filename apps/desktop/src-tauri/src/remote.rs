@@ -120,6 +120,7 @@ pub enum HostUiEvent {
     Connected {
         viewer_name: String,
         view_only: bool,
+        verification: String,
     },
     Stats {
         fps: f32,
@@ -146,6 +147,7 @@ pub async fn host_start(
     signaling_url: String,
     stun: String,
     host_name: String,
+    sync_clipboard: bool,
 ) -> CmdResult<()> {
     let code = Code::parse(&code).map_err(|e| e.to_string())?;
     let builtin = signaling_url.trim().is_empty();
@@ -204,6 +206,7 @@ pub async fn host_start(
                 return fail(&app, e.to_string());
             }
         };
+        let verification = peer.verification_code().to_string();
         let monitors = capture::monitors().unwrap_or_default();
         let Some(first) = monitors.first().map(|m| m.id) else {
             *remote.host.lock().await = None;
@@ -230,7 +233,15 @@ pub async fn host_start(
             host::os_capturer(),
             etx,
         );
-        *remote.host.lock().await = Some(HostState::Live(handle));
+        *remote.host.lock().await = Some(HostState::Live(handle.clone()));
+        let clip = sync_clipboard.then(|| {
+            let h = handle.clone();
+            let rt = tokio::runtime::Handle::current();
+            ClipboardSync::start(move |text| {
+                let h = h.clone();
+                rt.spawn(async move { h.send_clipboard(text).await });
+            })
+        });
         while let Some(ev) = erx.recv().await {
             match ev {
                 HostEvent::ViewerHello { name } => emit_host(
@@ -238,6 +249,7 @@ pub async fn host_start(
                     HostUiEvent::Connected {
                         viewer_name: name,
                         view_only: !allow_control,
+                        verification: verification.clone(),
                     },
                 ),
                 HostEvent::Stats {
@@ -256,7 +268,9 @@ pub async fn host_start(
                         rtt_ms,
                     },
                 ),
-                HostEvent::Clipboard { .. } => {}
+                HostEvent::Clipboard { text } => {
+                    if let Some(c) = &clip { c.receive(text) }
+                }
                 HostEvent::Ended { reason } => {
                     *remote.host.lock().await = None;
                     emit_host(&app, HostUiEvent::Ended { reason });
@@ -319,7 +333,7 @@ pub async fn host_stop(remote: State<'_, Arc<Remote>>) -> CmdResult<()> {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ViewerUiEvent {
     Waiting,
-    Connected,
+    Connected { verification: String },
     HostInfo {
         host_name: String,
         monitors: Vec<opendesk_core::session::Monitor>,
@@ -352,6 +366,7 @@ pub async fn viewer_connect(
     signaling_url: String,
     stun: String,
     viewer_name: String,
+    sync_clipboard: bool,
     events: Channel<ViewerUiEvent>,
     frames: Channel<InvokeResponseBody>,
 ) -> CmdResult<()> {
@@ -376,10 +391,17 @@ pub async fn viewer_connect(
     })
     .await
     .map_err(|e| e.to_string())?;
-    let _ = events.send(ViewerUiEvent::Connected);
+    let _ = events.send(ViewerUiEvent::Connected { verification: peer.verification_code().to_string() });
     let (tx, mut rx) = mpsc::unbounded_channel();
     let handle = viewer::start(peer, viewer_name, tx);
-    *remote.viewer.lock().await = Some(handle);
+    *remote.viewer.lock().await = Some(handle.clone());
+    let clip = sync_clipboard.then(|| {
+        let rt = tokio::runtime::Handle::current();
+        ClipboardSync::start(move |text| {
+            let h = handle.clone();
+            rt.spawn(async move { h.send_clipboard(text).await });
+        })
+    });
     let remote = remote.inner().clone();
     tokio::spawn(async move {
         while let Some(ev) = rx.recv().await {
@@ -432,7 +454,9 @@ pub async fn viewer_connect(
                         frames_dropped,
                     });
                 }
-                ViewerEvent::Clipboard { .. } => {}
+                ViewerEvent::Clipboard { text } => {
+                    if let Some(c) = &clip { c.receive(text) }
+                }
                 ViewerEvent::Ended { reason } => {
                     let _ = events.send(ViewerUiEvent::Ended { reason });
                     break;
@@ -490,4 +514,49 @@ pub async fn viewer_disconnect(remote: State<'_, Arc<Remote>>) -> CmdResult<()> 
         v.disconnect().await;
     }
     Ok(())
+}
+
+/// Two-way clipboard text sync for a live session, on its own thread (clipboard APIs
+/// are not Send on every platform). Polls twice a second; text we just received is not
+/// echoed back.
+pub struct ClipboardSync {
+    incoming: std::sync::mpsc::Sender<String>,
+}
+
+impl ClipboardSync {
+    pub fn start(outgoing: impl Fn(String) + Send + 'static) -> ClipboardSync {
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        std::thread::Builder::new()
+            .name("opendesk-clipboard".into())
+            .spawn(move || {
+                let Ok(mut cb) = arboard::Clipboard::new() else { return };
+                let mut last = cb.get_text().unwrap_or_default();
+                loop {
+                    match rx.recv_timeout(std::time::Duration::from_millis(500)) {
+                        Ok(text) => {
+                            if cb.set_text(text.clone()).is_ok() {
+                                last = text;
+                            }
+                        }
+                        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+                        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                            if let Ok(now) = cb.get_text() {
+                                if now != last && now.len() <= opendesk_core::session::MAX_CLIPBOARD_BYTES {
+                                    last = now.clone();
+                                    outgoing(now);
+                                }
+                            }
+                        }
+                    }
+                }
+            })
+            .ok();
+        ClipboardSync { incoming: tx }
+    }
+
+    pub fn receive(&self, text: String) {
+        if text.len() <= opendesk_core::session::MAX_CLIPBOARD_BYTES {
+            let _ = self.incoming.send(text);
+        }
+    }
 }

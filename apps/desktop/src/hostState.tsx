@@ -8,6 +8,7 @@ export interface HostState {
   builtin: boolean;
   viewerName: string | null;
   viewOnly: boolean;
+  verification: string | null;
   stats: Extract<HostEvent, { kind: "stats" }> | null;
   lastReason: string | null;
 }
@@ -18,6 +19,7 @@ const initial: HostState = {
   builtin: false,
   viewerName: null,
   viewOnly: false,
+  verification: null,
   stats: null,
   lastReason: null,
 };
@@ -36,7 +38,7 @@ export function HostProvider({ children }: { children: React.ReactNode }) {
           case "request":
             return { ...p, phase: "request" };
           case "connected":
-            return { ...p, phase: "live", viewerName: e.viewerName, viewOnly: e.viewOnly };
+            return { ...p, phase: "live", viewerName: e.viewerName, viewOnly: e.viewOnly, verification: e.verification };
           case "stats":
             return { ...p, stats: e };
           case "ended":
@@ -99,6 +101,12 @@ export function HostOverlay() {
             <span className="small">
               {" "}
               · {s.stats.fps.toFixed(0)} fps · {s.stats.rttMs?.toFixed(0) ?? "?"} ms
+            </span>
+          )}
+          {s.verification && (
+            <span className="small" title="Both screens should show the same security code. If they differ, disconnect.">
+              {" "}
+              · security code <span className="mono">{s.verification}</span>
             </span>
           )}
         </span>

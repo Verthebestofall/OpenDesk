@@ -112,7 +112,13 @@ struct Shared {
     stop: AtomicBool,
     keyframe: AtomicBool,
     monitor: AtomicU32,
+    /// What the viewer asked for (or the default).
+    target_kbps: AtomicU32,
+    /// What the encoder currently uses: lowered when the network backs up, raised
+    /// back toward the target while it's clear.
     bitrate_kbps: AtomicU32,
+    /// Times the encoder had to wait for the network since the last tick.
+    congested: AtomicU32,
     max_fps: AtomicU32,
     /// Counters reset each second by the stats task.
     frames: AtomicU32,
@@ -142,6 +148,9 @@ pub fn start(
     shared.monitor.store(opts.monitor, Ordering::SeqCst);
     shared
         .bitrate_kbps
+        .store(opts.encoder.bitrate_bps / 1000, Ordering::SeqCst);
+    shared
+        .target_kbps
         .store(opts.encoder.bitrate_bps / 1000, Ordering::SeqCst);
     shared
         .max_fps
@@ -244,6 +253,7 @@ fn encode_loop(
     while !shared.stop.load(Ordering::SeqCst) {
         // Don't encode into a full pipe: wait for the network to drain.
         if rt.block_on(sender.video_backlog()) > MAX_BACKLOG {
+            shared.congested.fetch_add(1, Ordering::Relaxed);
             std::thread::sleep(Duration::from_millis(2));
             continue;
         }
@@ -273,13 +283,10 @@ fn encode_loop(
             },
             (None, false) => continue,
         };
-        let settings = EncoderSettings {
-            bitrate_bps: shared.bitrate_kbps.load(Ordering::SeqCst) * 1000,
-            max_fps: fps as f32,
-        };
+        let kbps = shared.bitrate_kbps.load(Ordering::SeqCst);
         let encoder = match &mut enc {
-            Some(e) if e.settings() == settings => e,
-            slot => match H264Encoder::new(settings) {
+            Some(e) if e.settings().max_fps == fps as f32 => e,
+            slot => match H264Encoder::new(EncoderSettings { bitrate_bps: kbps * 1000, max_fps: fps as f32 }) {
                 Ok(e) => slot.insert(e),
                 Err(e) => {
                     *shared.capture_error.lock().unwrap() = Some(e.to_string());
@@ -288,6 +295,7 @@ fn encode_loop(
                 }
             },
         };
+        let _ = encoder.set_bitrate(kbps * 1000);
         if shared.keyframe.swap(false, Ordering::SeqCst) {
             encoder.request_keyframe();
         }
@@ -319,6 +327,19 @@ fn encode_loop(
         }
         frame_id = frame_id.wrapping_add(1);
     }
+}
+
+/// Congestion control, once a second: back off 25% when the encoder had to wait for
+/// the network, otherwise recover 10% toward the target.
+fn adapt_bitrate(shared: &Shared) {
+    let target = shared.target_kbps.load(Ordering::SeqCst);
+    let cur = shared.bitrate_kbps.load(Ordering::SeqCst);
+    let next = if shared.congested.swap(0, Ordering::Relaxed) > 0 {
+        (cur * 3 / 4).max(MIN_BITRATE_KBPS)
+    } else {
+        (cur + cur / 10 + 1).min(target)
+    };
+    shared.bitrate_kbps.store(next, Ordering::SeqCst);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -384,7 +405,9 @@ async fn control_loop(
                         }
                     }
                     Control::Quality { bitrate_kbps, max_fps } => {
-                        shared.bitrate_kbps.store(bitrate_kbps.clamp(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS), Ordering::SeqCst);
+                        let k = bitrate_kbps.clamp(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS);
+                        shared.target_kbps.store(k, Ordering::SeqCst);
+                        shared.bitrate_kbps.store(k, Ordering::SeqCst);
                         shared.max_fps.store(max_fps.clamp(5, 120), Ordering::SeqCst);
                     }
                     Control::Ping { t } => { let _ = peer.send_control(&Control::Pong { t }).await; }
@@ -395,6 +418,7 @@ async fn control_loop(
                 },
             },
             _ = tick.tick() => {
+                adapt_bitrate(&shared);
                 let _ = peer.send_control(&Control::Ping { t: now_us() }).await;
                 let frames = shared.frames.swap(0, Ordering::Relaxed);
                 let bytes = shared.bytes.swap(0, Ordering::Relaxed);
@@ -425,4 +449,28 @@ async fn control_loop(
     ));
     peer.close().await;
     let _ = events.send(HostEvent::Ended { reason });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn congestion_backs_off_then_recovers_to_target() {
+        let s = Shared::default();
+        s.target_kbps.store(8000, Ordering::SeqCst);
+        s.bitrate_kbps.store(8000, Ordering::SeqCst);
+        s.congested.store(3, Ordering::SeqCst);
+        adapt_bitrate(&s);
+        assert_eq!(s.bitrate_kbps.load(Ordering::SeqCst), 6000);
+        for _ in 0..10 {
+            s.congested.store(1, Ordering::SeqCst);
+            adapt_bitrate(&s);
+        }
+        assert_eq!(s.bitrate_kbps.load(Ordering::SeqCst), MIN_BITRATE_KBPS);
+        for _ in 0..60 {
+            adapt_bitrate(&s);
+        }
+        assert_eq!(s.bitrate_kbps.load(Ordering::SeqCst), 8000);
+    }
 }

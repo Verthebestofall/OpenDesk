@@ -31,6 +31,7 @@ struct DeviceInfo {
     unattended_enabled: bool,
     signaling_url: String,
     ice_servers: String,
+    sync_clipboard: bool,
     lan_ip: Option<String>,
     theme: String,
     auto_update: bool,
@@ -55,6 +56,7 @@ fn info(s: &Settings) -> DeviceInfo {
         unattended_enabled: s.unattended_enabled,
         signaling_url: s.signaling_url.clone(),
         ice_servers: s.ice_servers.clone(),
+        sync_clipboard: s.sync_clipboard,
         lan_ip: remote::lan_ip(),
         theme: s.theme.clone(),
         auto_update: s.auto_update,
@@ -174,6 +176,14 @@ fn set_ice_servers(state: State<AppState>, servers: String) -> CmdResult<DeviceI
 }
 
 #[tauri::command]
+fn set_sync_clipboard(state: State<AppState>, enabled: bool) -> CmdResult<DeviceInfo> {
+    update(&state, |s| {
+        s.sync_clipboard = enabled;
+        Ok(())
+    })
+}
+
+#[tauri::command]
 fn set_auto_update(state: State<AppState>, enabled: bool) -> CmdResult<DeviceInfo> {
     update(&state, |s| {
         s.auto_update = enabled;
@@ -237,6 +247,7 @@ pub fn run() {
             set_theme,
             set_auto_update,
             set_ice_servers,
+            set_sync_clipboard,
             remote::list_monitors,
             remote::host_start,
             remote::host_decide,

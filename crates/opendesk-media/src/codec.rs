@@ -96,6 +96,31 @@ impl H264Encoder {
         self.settings
     }
 
+    /// Changes the target bitrate in place, without a keyframe. Used by congestion
+    /// control, which adjusts it every second.
+    pub fn set_bitrate(&mut self, bps: u32) -> Result<(), CodecError> {
+        if bps == self.settings.bitrate_bps {
+            return Ok(());
+        }
+        let mut info = openh264_sys2::SBitrateInfo {
+            iLayer: openh264_sys2::SPATIAL_LAYER_ALL,
+            iBitrate: bps as i32,
+        };
+        // SAFETY: the encoder pointer is valid for the life of `self.inner`, and
+        // ENCODER_OPTION_BITRATE takes a pointer to an SBitrateInfo, as passed.
+        let rc = unsafe {
+            self.inner.raw_api().set_option(
+                openh264_sys2::ENCODER_OPTION_BITRATE,
+                (&mut info as *mut openh264_sys2::SBitrateInfo).cast(),
+            )
+        };
+        if rc != 0 {
+            return Err(CodecError(format!("set bitrate failed ({rc})")));
+        }
+        self.settings.bitrate_bps = bps;
+        Ok(())
+    }
+
     /// Changes bitrate or frame rate. Rebuilds the encoder, so the next frame is a keyframe.
     pub fn reconfigure(&mut self, settings: EncoderSettings) -> Result<(), CodecError> {
         if settings != self.settings {
@@ -219,6 +244,20 @@ mod tests {
         assert!(dec.decode(&p.data).unwrap().is_some());
         enc.request_keyframe();
         assert!(enc.encode(pattern(320, 240, 8)).unwrap().keyframe);
+    }
+
+    #[test]
+    fn bitrate_changes_in_place_and_takes_effect() {
+        let mut enc = H264Encoder::new(EncoderSettings { bitrate_bps: 20_000_000, max_fps: 30.0 }).unwrap();
+        let size = |enc: &mut H264Encoder, from: u32| -> usize {
+            (from..from + 30).map(|i| enc.encode(pattern(640, 360, i * 7)).unwrap().data.len()).sum()
+        };
+        let high = size(&mut enc, 0);
+        enc.set_bitrate(500_000).unwrap();
+        let low = size(&mut enc, 30);
+        assert!(low * 2 < high, "low {low} vs high {high}");
+        // No keyframe was forced by the change.
+        assert!(!enc.encode(pattern(640, 360, 999)).unwrap().keyframe);
     }
 
     #[test]

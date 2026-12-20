@@ -22,6 +22,8 @@ use webrtc::{
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 const GATHER_TIMEOUT: Duration = Duration::from_secs(5);
+/// How long a dropped network path may take to come back before the session ends.
+const RECONNECT_GRACE: Duration = Duration::from_secs(8);
 
 #[derive(Debug, thiserror::Error)]
 pub enum PeerError {
@@ -135,9 +137,29 @@ async fn local_sdp(setup: &mut Setup) -> Result<RTCSessionDescription, PeerError
     setup.pc.local_description().await.ok_or(PeerError::Closed)
 }
 
+/// A short code both people can compare to detect a man-in-the-middle. It is derived
+/// from the DTLS certificate fingerprints of both ends (SHA-256 over the sorted
+/// `a=fingerprint` lines of both SDPs), so a relay or signaling server that swapped in
+/// its own keys would make the two screens show different numbers.
+pub fn verification_code(sdp_a: &str, sdp_b: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let mut fps: Vec<&str> = sdp_a
+        .lines()
+        .chain(sdp_b.lines())
+        .map(str::trim)
+        .filter(|l| l.starts_with("a=fingerprint:"))
+        .collect();
+    fps.sort_unstable();
+    fps.dedup();
+    let digest = Sha256::digest(fps.join("\n").as_bytes());
+    let n = u32::from_be_bytes([digest[0], digest[1], digest[2], digest[3]]) % 1_000_000;
+    format!("{:03} {:03}", n / 1000, n % 1000)
+}
+
 /// An open session link.
 pub struct Peer {
     pc: Arc<dyn PeerConnection>,
+    verification: String,
     control: Arc<dyn DataChannel>,
     video: Arc<dyn DataChannel>,
     pub events: mpsc::UnboundedReceiver<PeerEvent>,
@@ -225,6 +247,9 @@ impl Peer {
         video: Arc<dyn DataChannel>,
     ) -> Result<Peer, PeerError> {
         let Setup { pc, mut state, .. } = setup;
+        let local = pc.local_description().await.map(|d| d.sdp).unwrap_or_default();
+        let remote = pc.remote_description().await.map(|d| d.sdp).unwrap_or_default();
+        let verification = verification_code(&local, &remote);
         let (tx, rx) = mpsc::unbounded_channel();
         let (open_tx, mut open_rx) = mpsc::unbounded_channel();
         spawn_reader(control.clone(), true, tx.clone(), open_tx.clone());
@@ -241,22 +266,33 @@ impl Peer {
                 else => return Err(PeerError::Closed),
             }
         }
-        // Report a dropped connection as a Closed event.
+        // Report a dropped connection as a Closed event. A brief "disconnected" (Wi-Fi
+        // blip, roaming) often recovers on its own, so give it a grace period first.
         tokio::spawn(async move {
-            while let Some(s) = state.recv().await {
-                if matches!(
-                    s,
-                    RTCPeerConnectionState::Failed
-                        | RTCPeerConnectionState::Closed
-                        | RTCPeerConnectionState::Disconnected
-                ) {
-                    let _ = tx.send(PeerEvent::Closed);
-                    break;
+            let mut deadline: Option<tokio::time::Instant> = None;
+            loop {
+                let next = match deadline {
+                    Some(d) => match tokio::time::timeout_at(d, state.recv()).await {
+                        Ok(s) => s,
+                        Err(_) => break, // did not recover in time
+                    },
+                    None => state.recv().await,
+                };
+                match next {
+                    None => break,
+                    Some(RTCPeerConnectionState::Disconnected) => {
+                        deadline.get_or_insert(tokio::time::Instant::now() + RECONNECT_GRACE);
+                    }
+                    Some(RTCPeerConnectionState::Connected) => deadline = None,
+                    Some(RTCPeerConnectionState::Failed | RTCPeerConnectionState::Closed) => break,
+                    Some(_) => {}
                 }
             }
+            let _ = tx.send(PeerEvent::Closed);
         });
         Ok(Peer {
             pc,
+            verification,
             control,
             video,
             events: rx,
@@ -278,6 +314,11 @@ impl Peer {
     /// frames while this is high, so frames never pile up in a queue (that is latency).
     pub async fn video_backlog(&self) -> usize {
         self.video.outstanding_bytes().await.unwrap_or(0)
+    }
+
+    /// See [`verification_code`]. Identical on both ends of an untampered connection.
+    pub fn verification_code(&self) -> &str {
+        &self.verification
     }
 
     /// A handle that can send without owning the peer (for tasks).

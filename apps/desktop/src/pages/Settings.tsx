@@ -54,6 +54,19 @@ export function SettingsPage({ device, setDevice, update, setUpdate }: PageProps
         </div>
       </section>
       <section className="card">
+        <h2>Sessions</h2>
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={device.syncClipboard}
+            onChange={(e) =>
+              run(() => api.setSyncClipboard(e.target.checked), e.target.checked ? "Clipboard sync on" : "Clipboard sync off")
+            }
+          />
+          Share copied text between the two computers during a session
+        </label>
+      </section>
+      <section className="card">
         <h2>NAT traversal (STUN / TURN)</h2>
         <p className="muted">
           Needed to connect across the internet. Empty means local network only, and no outside

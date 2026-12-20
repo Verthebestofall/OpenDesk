@@ -9,6 +9,7 @@ license.workspace = true
 openh264 = "0.9"
 thiserror.workspace = true
 serde.workspace = true
+openh264-sys2 = "0.9"
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 xcap = "0.10"

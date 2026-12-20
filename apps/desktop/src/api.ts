@@ -10,6 +10,7 @@ export interface DeviceInfo {
   unattendedEnabled: boolean;
   signalingUrl: string;
   iceServers: string;
+  syncClipboard: boolean;
   lanIp: string | null;
   theme: Theme;
   autoUpdate: boolean;
@@ -32,13 +33,13 @@ export interface MonitorInfo {
 export type HostEvent =
   | { kind: "waiting"; lanIp: string | null; builtin: boolean }
   | { kind: "request" }
-  | { kind: "connected"; viewerName: string; viewOnly: boolean }
+  | { kind: "connected"; viewerName: string; viewOnly: boolean; verification: string }
   | { kind: "stats"; fps: number; bitrateKbps: number; encodeMs: number; captureMs: number; rttMs: number | null }
   | { kind: "ended"; reason: string };
 
 export type ViewerEvent =
   | { kind: "waiting" }
-  | { kind: "connected" }
+  | { kind: "connected"; verification: string }
   | { kind: "hostInfo"; hostName: string; monitors: MonitorInfo[]; activeMonitor: number; viewOnly: boolean }
   | {
       kind: "stats";
@@ -74,6 +75,7 @@ export const api = {
   setAutoUpdate: (enabled: boolean) => invoke<DeviceInfo>("set_auto_update", { enabled }),
   generateSupportCode: () => invoke<SupportCode>("generate_support_code"),
   cancelSupportCode: () => invoke<void>("cancel_support_code"),
+  setSyncClipboard: (enabled: boolean) => invoke<DeviceInfo>("set_sync_clipboard", { enabled }),
   setIceServers: (servers: string) => invoke<DeviceInfo>("set_ice_servers", { servers }),
   listMonitors: () => invoke<MonitorInfo[]>("list_monitors"),
   hostStart: (code: string, d: DeviceInfo) =>
@@ -82,6 +84,7 @@ export const api = {
       signalingUrl: d.signalingUrl,
       stun: d.iceServers,
       hostName: d.name,
+      syncClipboard: d.syncClipboard,
     }),
   hostDecide: (approved: boolean, allowControl: boolean) =>
     invoke<void>("host_decide", { approved, allowControl }),
@@ -100,6 +103,7 @@ export const api = {
       signalingUrl: d.signalingUrl,
       stun: d.iceServers,
       viewerName: d.name,
+      syncClipboard: d.syncClipboard,
       events,
       frames,
     }),

@@ -28,6 +28,8 @@ async fn next_control(p: &mut Peer) -> Control {
 #[tokio::test(flavor = "multi_thread")]
 async fn connects_and_exchanges_control_and_video() {
     let (mut viewer, mut host) = connect().await;
+    assert_eq!(viewer.verification_code(), host.verification_code());
+    assert_eq!(viewer.verification_code().len(), 7);
     viewer
         .send_control(&Control::RequestKeyframe)
         .await
@@ -80,4 +82,14 @@ async fn connects_and_exchanges_control_and_video() {
     })
     .await;
     assert!(closed.is_ok(), "host notices the viewer leaving");
+}
+
+#[test]
+fn verification_code_changes_when_a_key_is_swapped() {
+    use opendesk_session::peer::verification_code;
+    let a = "v=0\na=fingerprint:sha-256 AA:BB\n";
+    let b = "v=0\na=fingerprint:sha-256 CC:DD\n";
+    let mitm = "v=0\na=fingerprint:sha-256 EE:FF\n";
+    assert_eq!(verification_code(a, b), verification_code(b, a));
+    assert_ne!(verification_code(a, b), verification_code(a, mitm));
 }
