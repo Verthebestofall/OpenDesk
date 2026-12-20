@@ -4,6 +4,8 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
 ### Added
 - Remote viewing and control: screen capture (DXGI on Windows), low-latency H.264 over
   WebRTC, mouse, keyboard and wheel, view-only mode, full screen, multi-monitor, quality
@@ -14,6 +16,10 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 - Unattended access to your own computers: trusted devices, saved computers, PIN with
   lockout. Connection history. Optional start at sign-in.
 - Property tests for all network parsers; dependency audit in CI.
+
+## [0.1.0] - 2026-12-20
+
+### Added
 - Auto-update: the app checks the newest GitHub release at start-up, verifies the
   signed installer and installs it, with a visible banner and a Settings toggle.
 - Release workflow publishes a single `OpenDesk-Setup.exe` plus the updater's

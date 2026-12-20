@@ -3276,7 +3276,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "opendesk-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "argon2",
  "proptest",
@@ -3289,7 +3289,7 @@ dependencies = [
 
 [[package]]
 name = "opendesk-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arboard",
  "opendesk-core",
@@ -3309,7 +3309,7 @@ dependencies = [
 
 [[package]]
 name = "opendesk-media"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "openh264",
  "openh264-sys2",
@@ -3322,7 +3322,7 @@ dependencies = [
 
 [[package]]
 name = "opendesk-session"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -3345,7 +3345,7 @@ dependencies = [
 
 [[package]]
 name = "opendesk-signaling"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "futures-util",

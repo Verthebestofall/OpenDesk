@@ -1,6 +1,6 @@
 [package]
 name = "opendesk-desktop"
-version = "0.1.0"
+version = "0.2.0"
 description = "OpenDesk Remote desktop app"
 authors = ["OpenDesk Remote contributors"]
 edition = "2021"
@@ -28,9 +28,9 @@ serde_json = "1"
 opendesk-core = { path = "../../../crates/opendesk-core" }
 thiserror = "2"
 tauri-plugin-process = "2"
-opendesk-session = { version = "0.1.0", path = "../../../crates/opendesk-session" }
-opendesk-media = { version = "0.1.0", path = "../../../crates/opendesk-media" }
-opendesk-signaling = { version = "0.1.0", path = "../../../server/signaling" }
+opendesk-session = { path = "../../../crates/opendesk-session" }
+opendesk-media = { path = "../../../crates/opendesk-media" }
+opendesk-signaling = { path = "../../../server/signaling" }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
 arboard = { version = "3", default-features = false }
 tauri-plugin-autostart = "2"
