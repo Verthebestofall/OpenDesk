@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api, SavedComputer, UnattendedStatus } from "../api";
 import { PageProps } from "../App";
 import { openViewer } from "../components/ConnectCard";
+import { NotYet } from "../components/Roadmap";
 
 function fmtDate(ms: number) {
   return new Date(ms).toLocaleDateString();
@@ -139,6 +140,14 @@ export function Devices({ device, setDevice, startViewer }: PageProps) {
             </button>
           )}
         </div>
+        <p className="muted small">
+          Works while you're signed in and OpenDesk is running (turn on "Start OpenDesk when I
+          sign in" in Settings to survive a restart).
+        </p>
+        <NotYet phase="Phase 5">
+          Reaching the sign-in screen, the lock screen and administrator (UAC) prompts. These
+          need a Windows service, which is not built yet.
+        </NotYet>
         {device.unattendedEnabled && device.accessCode && (
           <div className="access-code">
             <p>

@@ -5,13 +5,12 @@ original Chrome Remote Desktop: install it, generate a code, done. No browser, n
 extension, no account, no telemetry.
 
 > [!WARNING]
-> **Pre-release (v0.1.0, Phase 1 of 8).** Remote viewing and control are **not built
-> yet**. What exists today: the desktop app shell, device identity, one-time support
-> codes, PIN storage, and a working, tested signaling server. See
-> [PROGRESS.md](PROGRESS.md) for exactly what works and [PLAN.md](PLAN.md) for the road
-> to 1.0.
+> **Pre-release.** Viewing and controlling another computer works, on a local network
+> out of the box and over the internet with your own server. It has not had an
+> independent security review yet. See [PROGRESS.md](PROGRESS.md) for exactly what works,
+> with measured numbers, and [PLAN.md](PLAN.md) for the road to 1.0.
 
-## Planned features
+## Features
 
 | Remote Access (your own computers) | Remote Support (helping someone) |
 | --- | --- |
@@ -19,6 +18,10 @@ extension, no account, no telemetry.
 | PIN + trusted-device authorization | The other person enters it |
 | Optional unattended access (explicit opt-in) | You approve or deny every request |
 | Start with Windows (opt-in) | Disconnect any time, no account needed |
+
+Sessions show a security code on both screens, a red bar on the shared computer, and
+sync the clipboard. On one network nothing else is needed: the app has its own
+connection server built in.
 
 One app is both host and client. Connections are peer-to-peer and end-to-end encrypted
 (WebRTC / DTLS-SRTP), falling back to an encrypted TURN relay only when a direct path
@@ -62,6 +65,7 @@ cargo test --workspace
 
 ## Self-hosting
 
+On one local network nothing is needed: enter the other computer's code and address.
 Internet connections need a small signaling server (and optionally a TURN relay). Both
 run from one `docker compose up`. See [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md).
 
@@ -69,7 +73,9 @@ run from one `docker compose up`. See [docs/SELF_HOSTING.md](docs/SELF_HOSTING.m
 
 ```
 apps/desktop/          Tauri + React desktop app (host and client)
-crates/opendesk-core/  Shared logic: codes, PIN hashing, rate limiting, protocol
+crates/opendesk-core/  Shared logic: codes, PIN hashing, rate limiting, protocol, video framing
+crates/opendesk-media/ Screen capture and H.264 encode/decode
+crates/opendesk-session/ WebRTC sessions: host, viewer, input, signaling client
 server/signaling/      Self-hostable signaling server (Rust, axum, WebSocket)
 deploy/                Docker Compose for signaling + TURN + TLS
 docs/                  Architecture, threat model, self-hosting, tech evaluation

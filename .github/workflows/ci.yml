@@ -20,7 +20,7 @@ jobs:
           cache-dependency-path: apps/desktop/package-lock.json
       - name: Build frontend (needed by tauri::generate_context!)
         working-directory: apps/desktop
-        run: npm ci && npm run build
+        run: npm ci && npm audit --omit=dev && npm run build
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
@@ -35,3 +35,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -f server/signaling/Dockerfile -t opendesk-signaling .
+
+  # Known vulnerabilities (RustSec), licences and crate sources. Config: deny.toml.
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check

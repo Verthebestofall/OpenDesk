@@ -3,6 +3,7 @@ import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { api, Theme } from "../api";
 import { PageProps } from "../App";
 import { runCheck } from "../components/UpdateBanner";
+import { NotYet } from "../components/Roadmap";
 
 export function SettingsPage({ device, setDevice, update, setUpdate }: PageProps) {
   const [url, setUrl] = useState(device.signalingUrl);
@@ -82,6 +83,18 @@ export function SettingsPage({ device, setDevice, update, setUpdate }: PageProps
             Save
           </button>
         </div>
+      </section>
+      <section className="card">
+        <h2>Video</h2>
+        <p className="muted small">
+          Screen capture uses DXGI Desktop Duplication on Windows. Video is H.264 (OpenH264,
+          on the CPU) tuned for screen content and low delay; quality adapts to the network on
+          its own, and you can pick a preset in the viewer.
+        </p>
+        <NotYet phase="Phase 6">
+          Hardware encoding on the graphics card (NVENC, Quick Sync, AMF), for lower CPU use and
+          delay at 1440p and 4K.
+        </NotYet>
       </section>
       <StartupCard />
       <section className="card">

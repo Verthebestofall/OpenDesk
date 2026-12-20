@@ -11,8 +11,8 @@ export function About({ device }: { device: DeviceInfo }) {
           account, no telemetry.
         </p>
         <p className="warn">
-          Pre-release: remote viewing and control are not built yet. Don't rely on this for real
-          remote access until a 1.0 release has passed a security review.
+          Pre-release. Viewing, control, clipboard and unattended access work, but the app has
+          not had an independent security review yet. Treat it as a preview until 1.0.
         </p>
         <p className="muted small">Licensed under the GNU AGPL v3.</p>
       </section>

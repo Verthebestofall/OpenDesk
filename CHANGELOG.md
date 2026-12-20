@@ -5,6 +5,15 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 ## [Unreleased]
 
 ### Added
+- Remote viewing and control: screen capture (DXGI on Windows), low-latency H.264 over
+  WebRTC, mouse, keyboard and wheel, view-only mode, full screen, multi-monitor, quality
+  presets and live stats.
+- A connection server built into the app, so computers on one network need nothing else.
+- Security code shown on both sides to detect interception.
+- Clipboard sync, automatic bitrate adaptation, short reconnect after network blips.
+- Unattended access to your own computers: trusted devices, saved computers, PIN with
+  lockout. Connection history. Optional start at sign-in.
+- Property tests for all network parsers; dependency audit in CI.
 - Auto-update: the app checks the newest GitHub release at start-up, verifies the
   signed installer and installs it, with a visible banner and a Settings toggle.
 - Release workflow publishes a single `OpenDesk-Setup.exe` plus the updater's

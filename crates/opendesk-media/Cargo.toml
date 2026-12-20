@@ -4,6 +4,7 @@ description = "Screen capture and H.264 encode/decode for OpenDesk Remote"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 
 [dependencies]
 openh264 = "0.9"
