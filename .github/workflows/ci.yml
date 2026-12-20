@@ -24,6 +24,11 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+        env:
+          # The Windows runner has a real desktop, so screen-capture tests must pass.
+          OPENDESK_REQUIRE_DISPLAY: "1"
+      - name: Media pipeline benchmark (capture, encode, decode on the runner's screen)
+        run: cargo run --release -p opendesk-media --example pipeline_bench -- 120
 
   signaling-docker:
     runs-on: ubuntu-latest
