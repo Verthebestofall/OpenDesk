@@ -30,6 +30,7 @@ struct DeviceInfo {
     unattended_enabled: bool,
     signaling_url: String,
     theme: String,
+    auto_update: bool,
     version: &'static str,
 }
 
@@ -51,6 +52,7 @@ fn info(s: &Settings) -> DeviceInfo {
         unattended_enabled: s.unattended_enabled,
         signaling_url: s.signaling_url.clone(),
         theme: s.theme.clone(),
+        auto_update: s.auto_update,
         version: env!("CARGO_PKG_VERSION"),
     }
 }
@@ -143,6 +145,14 @@ fn set_theme(state: State<AppState>, theme: String) -> CmdResult<DeviceInfo> {
     })
 }
 
+#[tauri::command]
+fn set_auto_update(state: State<AppState>, enabled: bool) -> CmdResult<DeviceInfo> {
+    update(&state, |s| {
+        s.auto_update = enabled;
+        Ok(())
+    })
+}
+
 /// Issues a fresh support code, replacing any previous one.
 #[tauri::command]
 fn generate_support_code(state: State<AppState>) -> SupportCodeInfo {
@@ -175,6 +185,8 @@ fn default_device_name() -> String {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
             let store = Store::new(&dir);
@@ -194,6 +206,7 @@ pub fn run() {
             set_unattended,
             set_signaling_url,
             set_theme,
+            set_auto_update,
             generate_support_code,
             cancel_support_code,
         ])

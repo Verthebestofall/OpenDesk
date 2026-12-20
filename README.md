@@ -26,19 +26,20 @@ can't be found. No router port forwarding needed.
 
 ## Download
 
-Installers will appear on the [Releases](../../releases) page with SHA-256 checksums:
+Grab **`OpenDesk-Setup.exe`** from the [latest release](../../releases/latest). That one
+file is all you need: it installs OpenDesk for your user account (no admin prompt), and
+from then on the app keeps itself on the newest version. Each time it starts it checks
+the latest GitHub release, verifies the new installer's signature, installs it and
+restarts. You can turn automatic installs off in **Settings > Updates**.
 
-```
-OpenDesk-Setup-x64.exe      installer
-OpenDesk-Portable-x64.exe   no install needed
-SHA256SUMS.txt
-```
-
-Verify a download in PowerShell:
+The release also carries `latest.json` and `OpenDesk-Setup.exe.sig` (read by the
+updater) and `SHA256SUMS.txt`. Verify a download in PowerShell:
 
 ```powershell
-Get-FileHash .\OpenDesk-Setup-x64.exe -Algorithm SHA256
+Get-FileHash .\OpenDesk-Setup.exe -Algorithm SHA256
 ```
+
+Publishing a new version is described in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Build from source
 
@@ -80,6 +81,7 @@ site/                  GitHub Pages website
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the pieces fit
 - [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md): what we defend against and how
 - [docs/TECH_EVALUATION.md](docs/TECH_EVALUATION.md): stack choices, risks, licensing
+- [docs/RELEASING.md](docs/RELEASING.md): publishing a release and how auto-update works
 - [SECURITY.md](SECURITY.md): reporting vulnerabilities
 - [CONTRIBUTING.md](CONTRIBUTING.md)
 

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { api, Theme } from "../api";
 import { PageProps } from "../App";
+import { runCheck } from "../components/UpdateBanner";
 
-export function SettingsPage({ device, setDevice }: PageProps) {
+export function SettingsPage({ device, setDevice, update, setUpdate }: PageProps) {
   const [url, setUrl] = useState(device.signalingUrl);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -47,6 +48,38 @@ export function SettingsPage({ device, setDevice }: PageProps) {
           >
             Save
           </button>
+        </div>
+      </section>
+      <section className="card">
+        <h2>Updates</h2>
+        <p className="muted">
+          OpenDesk checks GitHub for a new release each time it starts. Updates are signed, and
+          the app refuses any installer whose signature doesn't match.
+        </p>
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={device.autoUpdate}
+            onChange={(e) =>
+              run(
+                () => api.setAutoUpdate(e.target.checked),
+                e.target.checked ? "Automatic updates on" : "Automatic updates off",
+              )
+            }
+          />
+          Install updates automatically
+        </label>
+        <div className="row">
+          <button
+            disabled={["checking", "downloading", "installing"].includes(update.kind)}
+            onClick={() => runCheck(false, setUpdate)}
+          >
+            Check for updates
+          </button>
+          <span className="muted small">
+            {update.kind === "checking" && "Checking…"}
+            {update.kind === "none" && `You have the newest version (${device.version}).`}
+          </span>
         </div>
       </section>
     </>

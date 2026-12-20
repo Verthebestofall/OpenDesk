@@ -6,6 +6,8 @@ import { Support } from "./pages/Support";
 import { Sessions } from "./pages/Sessions";
 import { SettingsPage } from "./pages/Settings";
 import { About } from "./pages/About";
+import { UpdateBanner } from "./components/UpdateBanner";
+import { UpdateState } from "./updater";
 
 export type Page = "home" | "devices" | "support" | "sessions" | "settings" | "about";
 
@@ -29,6 +31,7 @@ export default function App() {
   const [page, setPage] = useState<Page>("home");
   const [device, setDevice] = useState<DeviceInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [update, setUpdate] = useState<UpdateState>({ kind: "idle" });
 
   useEffect(() => {
     api.deviceInfo().then(setDevice).catch((e) => setError(String(e)));
@@ -45,7 +48,7 @@ export default function App() {
   if (error) return <div className="fatal">Could not start: {error}</div>;
   if (!device) return <div className="fatal">Loading…</div>;
 
-  const props = { device, setDevice, go: setPage };
+  const props = { device, setDevice, go: setPage, update, setUpdate };
 
   return (
     <div className="shell">
@@ -66,6 +69,7 @@ export default function App() {
         <div className="sidebar-foot">v{device.version} · pre-release</div>
       </nav>
       <main className="content">
+        <UpdateBanner auto={device.autoUpdate} state={update} setState={setUpdate} />
         {page === "home" && <Home {...props} />}
         {page === "devices" && <Devices {...props} />}
         {page === "support" && <Support {...props} />}
@@ -81,4 +85,6 @@ export interface PageProps {
   device: DeviceInfo;
   setDevice: (d: DeviceInfo) => void;
   go: (p: Page) => void;
+  update: UpdateState;
+  setUpdate: (s: UpdateState) => void;
 }

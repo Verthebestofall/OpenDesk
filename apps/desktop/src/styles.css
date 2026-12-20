@@ -70,3 +70,7 @@ label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); }
 .modal { background: var(--panel); border-radius: 12px; padding: 22px; max-width: 460px; border: 1px solid var(--border); }
 .modal p { line-height: 1.5; }
 .fatal { padding: 40px; }
+.update-banner { display: flex; gap: 12px; align-items: center; justify-content: space-between;
+  background: var(--soft); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 12px; margin-bottom: 14px; }
+.update-banner.err { color: var(--danger); }
